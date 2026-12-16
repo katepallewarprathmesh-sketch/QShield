@@ -3,6 +3,13 @@
 All notable changes to QSHIELD. Historical spec annotations live in
 `docs/spec/QSHIELD.md`; this file records released versions.
 
+## [1.7.2] — Accurate Workbench metrics
+
+### Fixed
+- Remove unsupported overview detection and performance claims from the API and UI; show the measured fixture-corpus metrics with their sample counts and non-production caveat.
+- Render the installed package version in both local and browser Workbench views.
+- Enforce overview metric parity against the measured benchmark result.
+
 ## [1.7.1] — PyPI architecture image
 
 ### Fixed
