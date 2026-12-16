@@ -3,6 +3,12 @@
 All notable changes to QSHIELD. Historical spec annotations live in
 `docs/spec/QSHIELD.md`; this file records released versions.
 
+## [1.7.4] — Fail closed on undecided circuit comparisons
+
+### Fixed
+- Do not return success or failure based only on gate-multiset matching when equivalence cannot be computed; report `UNDECIDED` with exit code 2.
+- Reject zero/excessive randomized samples and invalid equivalence tolerances so empty tests or permissive thresholds cannot return a false equivalence.
+
 ## [1.7.3] — Bounded runtime result-validation state
 
 ### Fixed

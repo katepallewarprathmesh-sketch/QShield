@@ -45,6 +45,20 @@ def test_perturbed_circuit_different():
     assert report.min_fidelity < 0.95  # rz(0.5) is easily distinguished
 
 
+@pytest.mark.parametrize("samples", [0, -1, 10_001, True])
+def test_nonpositive_or_excessive_sample_count_rejected(samples):
+    a = parse_qasm(BELL)
+    with pytest.raises(RandomizedVerificationError, match="num_samples"):
+        randomized_equivalence(a, a, num_samples=samples)
+
+
+@pytest.mark.parametrize("tolerance", [0, -1, 1, float("nan"), float("inf")])
+def test_invalid_tolerance_rejected(tolerance):
+    a = parse_qasm(BELL)
+    with pytest.raises(RandomizedVerificationError, match="tolerance"):
+        randomized_equivalence(a, a, tolerance=tolerance)
+
+
 def test_qubit_count_mismatch_rejected():
     a = parse_qasm(BELL)
     b = parse_qasm("OPENQASM 2.0;\nqreg q[3];\nh q[0];\n")

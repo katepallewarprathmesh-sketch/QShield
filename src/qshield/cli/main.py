@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 import numpy as np
@@ -194,6 +195,12 @@ def compare(
     samples: int = typer.Option(8, "--samples", help="Number of random inputs for --randomized"),
 ) -> None:
     """Compare two circuits structurally and (when small) unitarily."""
+    if not math.isfinite(tolerance) or not 0 < tolerance < 1:
+        console.print("[red]Tolerance must be a finite number strictly between 0 and 1[/red]")
+        raise typer.Exit(code=2)
+    if type(samples) is not int or not 1 <= samples <= 10_000:
+        console.print("[red]Samples must be an integer from 1 to 10000[/red]")
+        raise typer.Exit(code=2)
     try:
         a = parse_file(original)
         b = parse_file(suspicious)
@@ -261,15 +268,16 @@ def compare(
         try:
             report = randomized_equivalence(a, b, num_samples=samples, seed=0)
         except Exception as exc:
-            console.print(f"[dim]Randomized fallback unavailable ({exc})[/dim]")
-            console.print("[dim]Unitary comparison skipped (too large or non-unitary)[/dim]")
-            raise typer.Exit(code=0 if ca == cb else 1) from exc
+            console.print(f"[yellow]UNDECIDED — randomized fallback unavailable ({exc})[/yellow]")
+            console.print("[dim]No equivalence method produced a verdict; matching gate structure is not proof of equivalence.[/dim]")
+            raise typer.Exit(code=2) from exc
         verdict = "[green]EQUIVALENT[/green]" if report.equivalent else "[red]DIFFERENT[/red]"
         console.print(f"Randomized check ({report.num_samples} samples, {report.num_qubits} qubits): {verdict} — {report.summary()}")
         console.print("[dim]High-probability equivalence via polynomial identity testing; add --formal for a decision procedure.[/dim]")
         raise typer.Exit(code=0 if report.equivalent else 1)
-    console.print("[dim]Unitary comparison skipped (too large or non-unitary)[/dim]")
-    raise typer.Exit(code=0 if ca == cb else 1)
+    console.print("[yellow]UNDECIDED — no exact or randomized equivalence method was available[/yellow]")
+    console.print("[dim]Matching gate structure is not proof of equivalence.[/dim]")
+    raise typer.Exit(code=2)
 
 
 # ==================================================================

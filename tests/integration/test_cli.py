@@ -2,6 +2,7 @@
 
 import json
 
+import pytest
 from typer.testing import CliRunner
 
 from qshield.cli.main import app
@@ -101,6 +102,28 @@ def test_compare_different(tmp_path):
     b.write_text(BELL + "x q[0];\n")
     r = runner.invoke(app, ["compare", str(a), str(b)])
     assert r.exit_code == 1, r.output
+
+
+def test_compare_unavailable_method_is_undecided_not_success(tmp_path):
+    a = tmp_path / "a.qasm"
+    b = tmp_path / "b.qasm"
+    header = "OPENQASM 2.0;\nqreg q[1];\n"
+    a.write_text(header + "h q[0];\nfoo q[0];\nx q[0];\n")
+    b.write_text(header + "x q[0];\nfoo q[0];\nh q[0];\n")
+    result = runner.invoke(app, ["compare", str(a), str(b)])
+    assert result.exit_code == 2, result.output
+    assert "UNDECIDED" in result.output
+    assert "matching gate structure is not proof" in result.output
+
+
+@pytest.mark.parametrize("option", [["--tolerance", "2"], ["--samples", "0"]])
+def test_compare_rejects_unsound_numeric_options(tmp_path, option):
+    a = tmp_path / "a.qasm"
+    b = tmp_path / "b.qasm"
+    a.write_text(BELL)
+    b.write_text(BELL + "x q[0];\\n")
+    result = runner.invoke(app, ["compare", str(a), str(b), *option])
+    assert result.exit_code == 2
 
 
 def test_compare_randomized_flag(tmp_path):

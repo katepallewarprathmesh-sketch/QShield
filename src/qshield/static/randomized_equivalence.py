@@ -23,6 +23,7 @@ probability < 1 for ``theta << 1`` — see the note in ``README``.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -124,6 +125,10 @@ def randomized_equivalence(
     :class:`RandomizedVerificationError` when the circuits have different
     sizes, exceed the qubit limit, or contain non-unitary/unknown gates.
     """
+    if type(num_samples) is not int or not 1 <= num_samples <= 10_000:
+        raise RandomizedVerificationError("num_samples must be an integer from 1 to 10000")
+    if isinstance(tolerance, bool) or not isinstance(tolerance, (int, float)) or not math.isfinite(tolerance) or not 0 < tolerance < 1:
+        raise RandomizedVerificationError("tolerance must be a finite number strictly between 0 and 1")
     if circuit_a.num_qubits != circuit_b.num_qubits:
         raise RandomizedVerificationError(
             f"Circuits have different qubit counts: {circuit_a.num_qubits} vs {circuit_b.num_qubits}"
