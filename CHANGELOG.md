@@ -3,6 +3,11 @@
 All notable changes to QSHIELD. Historical spec annotations live in
 `docs/spec/QSHIELD.md`; this file records released versions.
 
+## [1.7.1] — PyPI architecture image
+
+### Fixed
+- Use an absolute, publicly hosted URL for the architecture diagram so package indexes such as PyPI can render it.
+
 ## [1.7.0] — Readout integrity, annealer models, installable baselines
 
 ### Added

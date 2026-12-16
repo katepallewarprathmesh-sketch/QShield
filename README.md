@@ -56,7 +56,7 @@ print(results.is_clean)
 
 ## How it works
 
-![QSHIELD architecture](assets/architecture.svg)
+![QSHIELD architecture](https://raw.githubusercontent.com/katepallewarprathmesh-sketch/QShield/main/assets/architecture.svg)
 
 You give it a circuit, a model, or a list of dependencies. It runs five checks. You get findings you can put in a ticket, wire into CI, or read yourself.
 

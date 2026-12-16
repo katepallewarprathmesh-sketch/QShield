@@ -1,76 +1,76 @@
 {
- "corpus_sha256": "4a944f8ad5701bebe15e8d9a3884dfc17c475b3974b3b6b5084734fd477d429e",
- "corpus_version": "corpus-v1",
- "protocol": "benchmarks/benchmark-v1.md",
- "rows": [
-  {
-   "counts": {
-    "clean": 202,
-    "false_negatives": 91,
-    "false_positives": 0,
-    "label_matches": 178,
-    "malicious": 215,
-    "true_negatives": 202,
-    "true_positives": 124
-   },
-   "fpr": 0.0,
-   "name": "QSHIELD",
-   "precision": 1.0,
-   "rank": 1,
-   "recall": 0.8279,
-   "threshold": "medium",
-   "tpr": 0.5767,
-   "version": "1.7.0"
-  }
- ],
- "scorer": "python benchmarks/benchmark.py --check",
- "spec_version": "qshield-leaderboard-v1",
- "submission": "Open a discussion with a scorer result document; rows are added with submitter and date.",
- "threshold_sweep": [
-  {
-   "counts": {
-    "clean": 202,
-    "false_negatives": 91,
-    "false_positives": 0,
-    "label_matches": 178,
-    "malicious": 215,
-    "true_negatives": 202,
-    "true_positives": 124
-   },
-   "fpr": 0.0,
-   "precision": 1.0,
-   "threshold": "medium",
-   "tpr": 0.5767
-  },
-  {
-   "counts": {
-    "clean": 202,
-    "false_negatives": 156,
-    "false_positives": 0,
-    "label_matches": 178,
-    "malicious": 215,
-    "true_negatives": 202,
-    "true_positives": 59
-   },
-   "fpr": 0.0,
-   "precision": 1.0,
-   "threshold": "high",
-   "tpr": 0.2744
-  },
-  {
-   "counts": {
-    "clean": 202,
-    "false_negatives": 215,
-    "false_positives": 0,
-    "label_matches": 178,
-    "malicious": 215,
-    "true_negatives": 202,
-    "true_positives": 0
-   },
-   "fpr": 0.0,
-   "precision": 0.0,
-   "threshold": "critical",
-   "tpr": 0.0
-  }
- ]
+  "corpus_sha256": "4a944f8ad5701bebe15e8d9a3884dfc17c475b3974b3b6b5084734fd477d429e",
+  "corpus_version": "corpus-v1",
+  "protocol": "benchmarks/benchmark-v1.md",
+  "rows": [
+    {
+      "counts": {
+        "clean": 202,
+        "false_negatives": 91,
+        "false_positives": 0,
+        "label_matches": 178,
+        "malicious": 215,
+        "true_negatives": 202,
+        "true_positives": 124
+      },
+      "fpr": 0.0,
+      "name": "QSHIELD",
+      "precision": 1.0,
+      "rank": 1,
+      "recall": 0.8279,
+      "threshold": "medium",
+      "tpr": 0.5767,
+      "version": "1.7.1"
+    }
+  ],
+  "scorer": "python benchmarks/benchmark.py --check",
+  "spec_version": "qshield-leaderboard-v1",
+  "submission": "Open a discussion with a scorer result document; rows are added with submitter and date.",
+  "threshold_sweep": [
+    {
+      "counts": {
+        "clean": 202,
+        "false_negatives": 91,
+        "false_positives": 0,
+        "label_matches": 178,
+        "malicious": 215,
+        "true_negatives": 202,
+        "true_positives": 124
+      },
+      "fpr": 0.0,
+      "precision": 1.0,
+      "threshold": "medium",
+      "tpr": 0.5767
+    },
+    {
+      "counts": {
+        "clean": 202,
+        "false_negatives": 156,
+        "false_positives": 0,
+        "label_matches": 178,
+        "malicious": 215,
+        "true_negatives": 202,
+        "true_positives": 59
+      },
+      "fpr": 0.0,
+      "precision": 1.0,
+      "threshold": "high",
+      "tpr": 0.2744
+    },
+    {
+      "counts": {
+        "clean": 202,
+        "false_negatives": 215,
+        "false_positives": 0,
+        "label_matches": 178,
+        "malicious": 215,
+        "true_negatives": 202,
+        "true_positives": 0
+      },
+      "fpr": 0.0,
+      "precision": 0.0,
+      "threshold": "critical",
+      "tpr": 0.0
+    }
+  ]
 }
