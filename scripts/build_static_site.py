@@ -238,7 +238,10 @@ def _render_home(version: str) -> str:
 def _project_version() -> str:
     """Read project.version without importing the engine or optional dependencies."""
     try:
-        import tomllib
+        try:
+            import tomllib
+        except ModuleNotFoundError:  # Python 3.10
+            import tomli as tomllib  # type: ignore[no-redef]
 
         return tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
     except Exception as exc:
