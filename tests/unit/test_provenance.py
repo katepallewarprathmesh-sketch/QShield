@@ -56,6 +56,36 @@ def test_create_sign_verify_and_check_source_offline(tmp_path):
     assert result.circuit_sha256 == unsigned["subject"]["circuit_sha256"]
 
 
+def test_ml_dsa_provenance_signature_round_trip_and_algorithm_binding(tmp_path):
+    private_path = tmp_path / "ml-dsa-private.pem"
+    public_path = tmp_path / "ml-dsa-public.pem"
+    key_id = generate_keypair(private_path, public_path, algorithm="ML-DSA-65")
+    unsigned = create_manifest(_source(tmp_path / "circuit.qasm"))
+    signed = sign_manifest(unsigned, private_path.read_bytes())
+    assert signed["signature"]["algorithm"] == "ML-DSA-65"
+    assert signed["signature"]["key_id"] == key_id
+    assert len(signed["signature"]["value"]) > 4_000
+    assert verify_manifest(signed, public_path.read_bytes()).key_id == key_id
+
+    mismatched = json.loads(json.dumps(signed))
+    mismatched["signature"]["algorithm"] = "Ed25519"
+    with pytest.raises(ProvenanceError, match="does not match"):
+        verify_manifest(mismatched, public_path.read_bytes())
+
+
+def test_cli_can_generate_ml_dsa_provenance_keys(tmp_path):
+    private_path, public_path = tmp_path / "private.pem", tmp_path / "public.pem"
+    result = runner.invoke(app, [
+        "provenance", "keygen", "--private-key", str(private_path),
+        "--public-key", str(public_path), "--algorithm", "ML-DSA-65", "--no-passphrase",
+    ])
+    assert result.exit_code == 0, result.output
+    assert "Created ML-DSA-65 keypair" in result.output
+    signed = sign_manifest(create_manifest(_source(tmp_path / "bell.qasm")), private_path.read_bytes())
+    assert signed["signature"]["algorithm"] == "ML-DSA-65"
+    assert verify_manifest(signed, public_path.read_bytes())
+
+
 def test_tampered_manifest_wrong_key_and_changed_source_are_rejected(tmp_path):
     circuit = _source(tmp_path / "bell.qasm")
     private = tmp_path / "private.pem"

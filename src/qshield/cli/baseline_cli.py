@@ -79,10 +79,10 @@ def baseline_create(
 @baseline_app.command("sign")
 def baseline_sign(
     record_path: Path = typer.Argument(..., exists=True, dir_okay=False, help="Unsigned baseline JSON"),
-    private_key: Path = typer.Option(..., "--private-key", exists=True, dir_okay=False, help="Ed25519 PEM private key"),
+    private_key: Path = typer.Option(..., "--private-key", exists=True, dir_okay=False, help="Ed25519 or ML-DSA PEM private key"),
     output: Path | None = typer.Option(None, "--output", "-o", help="Output path (default: replace in place)"),
 ) -> None:
-    """Sign a baseline record offline with an Ed25519 private key."""
+    """Sign a baseline record offline with an Ed25519 or ML-DSA private key."""
     from qshield.integrity.baseline import BaselineError, load_baseline_file, sign_baseline
 
     try:
@@ -113,7 +113,7 @@ def baseline_sign(
 @baseline_app.command("verify")
 def baseline_verify(
     record_path: Path = typer.Argument(..., exists=True, dir_okay=False, help="Signed baseline JSON"),
-    public_key: Path = typer.Option(..., "--public-key", exists=True, dir_okay=False, help="Trusted Ed25519 PEM public key"),
+    public_key: Path = typer.Option(..., "--public-key", exists=True, dir_okay=False, help="Trusted Ed25519 or ML-DSA PEM public key"),
     circuit: Path | None = typer.Option(
         None, "--circuit", exists=True, dir_okay=False,
         help="Also check this circuit against the digests the signature covers",
@@ -142,7 +142,7 @@ def baseline_verify(
         _fail("signature does not verify against the supplied public key", _EXIT_VERIFY_FAILED)
         return
 
-    console.print("[green]Signature valid (Ed25519)[/green]")
+    console.print(f"[green]Signature valid ({record.signature['algorithm']})[/green]")
     console.print(f"Signer: {record.signature['key_id']}")
     console.print(f"Workload: {record.workload_id} (version {record.version})")
     console.print(f"Circuit digest: {record.circuit_digest}")
@@ -181,7 +181,7 @@ def baseline_scan(
         ..., "--circuit", "-c", exists=True, dir_okay=False,
         help="Approved reference circuit for the matching baseline; repeat in the same order",
     ),
-    public_key: Path = typer.Option(..., "--public-key", exists=True, dir_okay=False, help="Trusted Ed25519 PEM public key"),
+    public_key: Path = typer.Option(..., "--public-key", exists=True, dir_okay=False, help="Trusted Ed25519 or ML-DSA PEM public key"),
     workload: list[str] = typer.Option(
         [], "--workload", "-w",
         help="Workload the scanned circuit claims to be; repeat for several. "

@@ -43,6 +43,7 @@ braket = ["amazon-braket-sdk>=1.80,<2"]
 pytket = ["pytket>=1.30"]
 plugins = ["wasmtime>=44,<51"]
 provenance = ["cryptography>=42"]
+pqc-signatures = ["cryptography>=48"]
 all-frameworks = ["qshield[qiskit,cirq,pennylane,braket,pytket]"]
 
 # Formal verification
@@ -64,7 +65,7 @@ dev = [
     "hypothesis>=6.82",
     "ruff>=0.1",
     "mypy>=1.5",
-    "cryptography>=42",
+    "cryptography>=48",
     "jsonschema>=4.20",
     "tomli>=2.0; python_version < '3.11'",
 ]

@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from qshield.core.canonicalization import CANONICALIZATION_SPEC, canonical_circuit_hash_v1
 from qshield.core.circuit_ir import CircuitIR
@@ -238,28 +238,26 @@ def create_baseline(
 
 
 # ----------------------------------------------------------------------
-# Signing (reuses the existing Ed25519 implementation)
+# Signing (reuses the shared Ed25519 / ML-DSA implementation)
 # ----------------------------------------------------------------------
 def sign_baseline(record: BaselineRecord, private_key_pem: bytes, *, passphrase: bytes | None = None) -> BaselineRecord:
-    """Sign a baseline record with an Ed25519 private key."""
+    """Sign a baseline record with an Ed25519 or ML-DSA private key."""
     from cryptography.hazmat.primitives import serialization
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    from qshield.provenance.manifest import _algorithm_for_key, _key_id_for_public_key
 
     if record.signature is not None:
         raise BaselineError("baseline is already signed; build a new record to re-sign")
 
     if passphrase is None:
-        key = serialization.load_pem_private_key(private_key_pem, password=None)
+        key = cast(Any, serialization.load_pem_private_key(private_key_pem, password=None))
     else:
-        key = serialization.load_pem_private_key(private_key_pem, password=passphrase)
-    if not isinstance(key, Ed25519PrivateKey):
-        raise BaselineError("baseline signing requires an Ed25519 private key")
-
-    raw_public = key.public_key().public_bytes(
-        encoding=serialization.Encoding.Raw,
-        format=serialization.PublicFormat.Raw,
-    )
-    key_id = "sha256:" + hashlib.sha256(raw_public).hexdigest()
+        key = cast(Any, serialization.load_pem_private_key(private_key_pem, password=passphrase))
+    try:
+        algorithm = _algorithm_for_key(key)
+        key_id = _key_id_for_public_key(key.public_key(), algorithm)
+    except ValueError as exc:
+        raise BaselineError("baseline signing requires an Ed25519 or ML-DSA private key") from exc
     return BaselineRecord(
         baseline_id=record.baseline_id,
         workload_id=record.workload_id,
@@ -270,7 +268,7 @@ def sign_baseline(record: BaselineRecord, private_key_pem: bytes, *, passphrase:
         approved_at=record.approved_at,
         canonicalization_spec=record.canonicalization_spec,
         signature={
-            "algorithm": "Ed25519",
+            "algorithm": algorithm,
             "key_id": key_id,
             "value": base64.b64encode(key.sign(record.signing_bytes())).decode("ascii"),
         },
@@ -284,18 +282,23 @@ def verify_signature(record: BaselineRecord, public_key_pem: bytes) -> bool:
     """Return True only if the record carries a valid signature under this key."""
     from cryptography.exceptions import InvalidSignature
     from cryptography.hazmat.primitives import serialization
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+    from qshield.provenance.manifest import _algorithm_for_key, _key_id_for_public_key
 
     if record.signature is None:
         return False
     try:
-        key = serialization.load_pem_public_key(public_key_pem)
-    except (ValueError, TypeError):
-        return False
-    if not isinstance(key, Ed25519PublicKey):
+        key = cast(Any, serialization.load_pem_public_key(public_key_pem))
+        algorithm = _algorithm_for_key(key)
+        if record.signature.get("algorithm") != algorithm:
+            return False
+        if record.signature.get("key_id") != _key_id_for_public_key(key, algorithm):
+            return False
+        signature = base64.b64decode(record.signature["value"], validate=True)
+    except (ValueError, TypeError, KeyError):
         return False
     try:
-        key.verify(base64.b64decode(record.signature["value"]), record.signing_bytes())
+        key.verify(signature, record.signing_bytes())
     except (InvalidSignature, ValueError, TypeError, KeyError):
         return False
     return True
@@ -303,16 +306,15 @@ def verify_signature(record: BaselineRecord, public_key_pem: bytes) -> bool:
 
 def _key_id_for(public_key_pem: bytes) -> str:
     from cryptography.hazmat.primitives import serialization
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+    from qshield.provenance.manifest import _algorithm_for_key, _key_id_for_public_key
 
     key = serialization.load_pem_public_key(public_key_pem)
-    if not isinstance(key, Ed25519PublicKey):
-        raise BaselineError("baseline verification requires an Ed25519 public key")
-    raw = key.public_bytes(
-        encoding=serialization.Encoding.Raw,
-        format=serialization.PublicFormat.Raw,
-    )
-    return "sha256:" + hashlib.sha256(raw).hexdigest()
+    try:
+        algorithm = _algorithm_for_key(key)
+        return _key_id_for_public_key(key, algorithm)
+    except ValueError as exc:
+        raise BaselineError("baseline verification requires an Ed25519 or ML-DSA public key") from exc
 
 
 # ----------------------------------------------------------------------

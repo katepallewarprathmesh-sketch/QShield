@@ -1,4 +1,4 @@
-"""Offline provenance manifest creation and Ed25519 signing.
+"""Offline provenance manifest creation with Ed25519 and ML-DSA signing.
 
 Provenance v1 records source and versioned canonical circuit digests without
 including circuit source or local filesystem paths. Signatures cover the
@@ -50,7 +50,59 @@ def _load_crypto():
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
     except ImportError as exc:  # pragma: no cover - exercised in minimal installs
         raise ProvenanceError("install offline provenance support with: pip install 'qshield[provenance]'") from exc
-    return serialization, Ed25519PrivateKey, Ed25519PublicKey
+    mldsa_module: Any = None
+    try:
+        from cryptography.hazmat.primitives.asymmetric import mldsa
+
+        mldsa_module = mldsa
+    except ImportError:  # cryptography < 48 or backend without ML-DSA
+        pass
+    return serialization, Ed25519PrivateKey, Ed25519PublicKey, mldsa_module
+
+
+_SIGNATURE_TYPES = {
+    "ML-DSA-44": ("MLDSA44PrivateKey", "MLDSA44PublicKey"),
+    "ML-DSA-65": ("MLDSA65PrivateKey", "MLDSA65PublicKey"),
+    "ML-DSA-87": ("MLDSA87PrivateKey", "MLDSA87PublicKey"),
+}
+
+
+def _algorithm_for_key(key: Any) -> str:
+    _, private_ed, public_ed, mldsa = _load_crypto()
+    if isinstance(key, (private_ed, public_ed)):
+        return "Ed25519"
+    if mldsa is not None:
+        for algorithm, (private_name, public_name) in _SIGNATURE_TYPES.items():
+            key_types = tuple(getattr(mldsa, name, ()) for name in (private_name, public_name))
+            if any(isinstance(key, key_type) for key_type in key_types if isinstance(key_type, type)):
+                return algorithm
+    raise ProvenanceError("unsupported signing key; use Ed25519 or ML-DSA-44/65/87")
+
+
+def _key_id_for_public_key(public_key: Any, algorithm: str | None = None) -> str:
+    serialization, *_ = _load_crypto()
+    selected = algorithm or _algorithm_for_key(public_key)
+    raw = public_key.public_bytes(
+        encoding=serialization.Encoding.Raw,
+        format=serialization.PublicFormat.Raw,
+    )
+    # Preserve the historical Ed25519 key ID. Domain-separate new algorithm IDs.
+    material = raw if selected == "Ed25519" else selected.encode("ascii") + b"\0" + raw
+    return "sha256:" + hashlib.sha256(material).hexdigest()
+
+
+def _generate_private_key(algorithm: str):
+    _, private_ed, _, mldsa = _load_crypto()
+    if algorithm == "Ed25519":
+        return private_ed.generate()
+    types = _SIGNATURE_TYPES.get(algorithm)
+    key_type = getattr(mldsa, types[0], None) if types and mldsa is not None else None
+    if key_type is None:
+        raise ProvenanceError(
+            "ML-DSA support requires cryptography 48+ with a compatible backend; "
+            "install qshield[pqc-signatures]"
+        )
+    return key_type.generate()
 
 
 def _write_exclusive(path: Path, data: bytes, mode: int) -> None:
@@ -74,19 +126,23 @@ def generate_keypair(
     public_key_path: str | Path,
     *,
     passphrase: bytes | None = None,
+    algorithm: str = "Ed25519",
 ) -> str:
-    """Generate an Ed25519 keypair; never overwrite existing key files.
+    """Generate an Ed25519 or ML-DSA keypair; never overwrite existing key files.
 
-    Returns the key ID (SHA-256 of the raw public key). On POSIX, the private
-    key is created with mode 0600. The caller is responsible for secure backup.
+    Ed25519 key IDs retain the historical SHA-256(raw public key) form; ML-DSA
+    IDs are domain-separated by algorithm. On POSIX, the private key is created
+    with mode 0600. The caller is responsible for secure backup.
     """
     private_path, public_path = Path(private_key_path), Path(public_key_path)
     if passphrase == b"":
         raise ProvenanceError("passphrase must not be empty; pass None only for explicit unencrypted keys")
     if private_path.resolve() == public_path.resolve():
         raise ProvenanceError("private and public key paths must be different")
-    serialization, private_type, _ = _load_crypto()
-    private_key = private_type.generate()
+    if algorithm not in {"Ed25519", *_SIGNATURE_TYPES}:
+        raise ProvenanceError(f"unsupported signature algorithm: {algorithm!r}")
+    serialization, *_ = _load_crypto()
+    private_key = _generate_private_key(algorithm)
     encryption = (
         serialization.BestAvailableEncryption(passphrase)
         if passphrase
@@ -101,11 +157,7 @@ def generate_keypair(
         encoding=serialization.Encoding.PEM,
         format=serialization.PublicFormat.SubjectPublicKeyInfo,
     )
-    raw_public = private_key.public_key().public_bytes(
-        encoding=serialization.Encoding.Raw,
-        format=serialization.PublicFormat.Raw,
-    )
-    key_id = "sha256:" + hashlib.sha256(raw_public).hexdigest()
+    key_id = _key_id_for_public_key(private_key.public_key(), algorithm)
 
     wrote_private = False
     try:
@@ -224,8 +276,8 @@ def _validate_manifest(manifest: dict[str, Any], *, signature_optional: bool) ->
     signature = manifest["signature"]
     if not isinstance(signature, dict) or set(signature) != {"algorithm", "key_id", "value"}:
         raise ProvenanceError("signature must contain exactly algorithm, key_id, and value")
-    if signature.get("algorithm") != "Ed25519":
-        raise ProvenanceError("signature must use Ed25519")
+    if signature.get("algorithm") not in {"Ed25519", *_SIGNATURE_TYPES}:
+        raise ProvenanceError("signature algorithm must be Ed25519 or ML-DSA-44/65/87")
     key_id = signature.get("key_id")
     if not isinstance(key_id, str) or not key_id.startswith("sha256:") or not _HEX_256.fullmatch(key_id[len("sha256:"):]):
         raise ProvenanceError("signature.key_id must be sha256:<64 lowercase hex characters>")
@@ -246,7 +298,7 @@ def _signature_message(manifest: dict[str, Any]) -> bytes:
 
 
 def _load_private_key(pem: bytes, passphrase: bytes | None):
-    serialization, private_type, _ = _load_crypto()
+    serialization, *_ = _load_crypto()
     try:
         private_key = serialization.load_pem_private_key(pem, password=passphrase)
     except TypeError as exc:
@@ -255,8 +307,10 @@ def _load_private_key(pem: bytes, passphrase: bytes | None):
         raise ProvenanceError("could not decrypt private key; check the passphrase") from exc
     except (ValueError, binascii.Error) as exc:
         raise ProvenanceError(f"could not load private key: {exc}") from exc
-    if not isinstance(private_key, private_type):
-        raise ProvenanceError("private key must be Ed25519")
+    try:
+        _algorithm_for_key(private_key)
+    except ProvenanceError as exc:
+        raise ProvenanceError("private key must be Ed25519 or ML-DSA") from exc
     return private_key
 
 
@@ -270,17 +324,13 @@ def sign_manifest(
     _validate_manifest(manifest, signature_optional=True)
     if "signature" in manifest:
         raise ProvenanceError("manifest is already signed; remove its signature before re-signing")
-    serialization, _, _ = _load_crypto()
     private_key = _load_private_key(private_key_pem, passphrase)
-    raw_public = private_key.public_key().public_bytes(
-        encoding=serialization.Encoding.Raw,
-        format=serialization.PublicFormat.Raw,
-    )
-    key_id = "sha256:" + hashlib.sha256(raw_public).hexdigest()
+    algorithm = _algorithm_for_key(private_key)
+    key_id = _key_id_for_public_key(private_key.public_key(), algorithm)
     signed = dict(manifest)
     signature = private_key.sign(_signature_message(manifest))
     signed["signature"] = {
-        "algorithm": "Ed25519",
+        "algorithm": algorithm,
         "key_id": key_id,
         "value": base64.b64encode(signature).decode("ascii"),
     }
@@ -294,21 +344,18 @@ def verify_manifest(
     *,
     circuit_path: str | Path | None = None,
 ) -> VerificationResult:
-    """Verify the Ed25519 signature and, optionally, a local circuit source."""
+    """Verify the declared Ed25519/ML-DSA signature and optional local source."""
     _validate_manifest(manifest, signature_optional=False)
-    serialization, _, public_type = _load_crypto()
+    serialization, *_ = _load_crypto()
     try:
         public_key = serialization.load_pem_public_key(public_key_pem)
     except (ValueError, TypeError) as exc:
         raise ProvenanceError(f"could not load public key: {exc}") from exc
-    if not isinstance(public_key, public_type):
-        raise ProvenanceError("public key must be Ed25519")
-    raw_public = public_key.public_bytes(
-        encoding=serialization.Encoding.Raw,
-        format=serialization.PublicFormat.Raw,
-    )
-    key_id = "sha256:" + hashlib.sha256(raw_public).hexdigest()
+    algorithm = _algorithm_for_key(public_key)
     signature = manifest["signature"]
+    if signature["algorithm"] != algorithm:
+        raise ProvenanceError("signature algorithm does not match the supplied public key")
+    key_id = _key_id_for_public_key(public_key, algorithm)
     if signature["key_id"] != key_id:
         raise ProvenanceError("public key does not match the manifest signer key_id")
     try:

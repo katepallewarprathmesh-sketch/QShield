@@ -1,4 +1,4 @@
-"""Offline circuit provenance manifests and Ed25519 signing."""
+"""Offline circuit provenance manifests with Ed25519 and ML-DSA signatures."""
 
 from qshield.provenance.manifest import (
     PROVENANCE_SPEC,

@@ -33,6 +33,7 @@ Optional extras, only if you need them:
 | `qshield[pytket]` | pytket circuits |
 | `qshield[formal]` | PyZX and Z3 verification |
 | `qshield[plugins]` | Sandboxed detector plugins |
+| `qshield[pqc-signatures]` | NIST ML-DSA signatures (cryptography 48+) |
 
 Python 3.10 or later.
 

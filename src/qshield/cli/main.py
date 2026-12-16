@@ -491,9 +491,10 @@ app.add_typer(baseline_app, name="baseline")
 def provenance_keygen(
     private_key: Path = typer.Option(..., "--private-key", help="Output PEM private-key path (created securely; never overwritten)"),
     public_key: Path = typer.Option(..., "--public-key", help="Output PEM public-key path (never overwritten)"),
+    algorithm: str = typer.Option("Ed25519", "--algorithm", help="Ed25519 or ML-DSA-44, ML-DSA-65, ML-DSA-87"),
     no_passphrase: bool = typer.Option(False, "--no-passphrase", help="Write an unencrypted private key (not recommended)"),
 ) -> None:
-    """Generate an Ed25519 keypair for offline provenance signing."""
+    """Generate an Ed25519 or post-quantum ML-DSA keypair for offline signing."""
     from qshield.provenance import ProvenanceError, generate_keypair
 
     passphrase = None
@@ -504,13 +505,13 @@ def provenance_keygen(
             raise typer.Exit(code=2)
         passphrase = entered.encode("utf-8")
     try:
-        key_id = generate_keypair(private_key, public_key, passphrase=passphrase)
+        key_id = generate_keypair(private_key, public_key, passphrase=passphrase, algorithm=algorithm)
     except ProvenanceError as exc:
         console.print(f"[red]{exc}[/red]")
         raise typer.Exit(code=2) from exc
     if no_passphrase:
         console.print("[yellow]Warning: private key is unencrypted; protect it from disclosure.[/yellow]")
-    console.print(f"[green]Created Ed25519 keypair[/green] (key_id={key_id})")
+    console.print(f"[green]Created {algorithm} keypair[/green] (key_id={key_id})")
     console.print(f"Private key: {private_key}")
     console.print(f"Public key:  {public_key}")
 
@@ -540,10 +541,10 @@ def provenance_create(
 @provenance_app.command("sign")
 def provenance_sign(
     manifest_path: Path = typer.Argument(..., exists=True, dir_okay=False, help="Unsigned provenance JSON file"),
-    private_key: Path = typer.Option(..., "--private-key", help="Ed25519 PEM private key"),
+    private_key: Path = typer.Option(..., "--private-key", help="Ed25519 or ML-DSA PEM private key"),
     output: Path | None = typer.Option(None, "--output", "-o", help="Output path (default: replace manifest in place)"),
 ) -> None:
-    """Sign a provenance manifest offline with an Ed25519 private key."""
+    """Sign a provenance manifest offline using the private key's algorithm."""
     from qshield.provenance import (
         PrivateKeyPassphraseRequired,
         ProvenanceError,

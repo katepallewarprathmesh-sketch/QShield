@@ -255,6 +255,33 @@ def test_scan_rejects_mismatched_baseline_and_circuit_counts(workspace: Path) ->
 
 
 # ------------------------------------------------------------------ inspect
+def test_ml_dsa_readout_baseline_round_trip():
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import mldsa
+
+    from qshield.core.parsers.qasm_parser import parse_qasm
+    from qshield.integrity.baseline import create_baseline, sign_baseline, verify_signature
+
+    key = mldsa.MLDSA65PrivateKey.generate()
+    private_pem = key.private_bytes(
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.PKCS8,
+        serialization.NoEncryption(),
+    )
+    public_pem = key.public_key().public_bytes(
+        serialization.Encoding.PEM,
+        serialization.PublicFormat.SubjectPublicKeyInfo,
+    )
+    record = create_baseline(
+        parse_qasm(APPROVED), workload_id="future-proof-workload", approved_by="security@example.test"
+    )
+    signed = sign_baseline(record, private_pem)
+    assert signed.signature is not None
+    assert signed.signature["algorithm"] == "ML-DSA-65"
+    assert verify_signature(signed, public_pem)
+    assert not verify_signature(signed, b"not a public key")
+
+
 def test_inspect_shows_but_does_not_vouch(workspace: Path) -> None:
     result = runner.invoke(app, ["baseline", "inspect", str(workspace / "bl.json")])
     assert result.exit_code == 0
