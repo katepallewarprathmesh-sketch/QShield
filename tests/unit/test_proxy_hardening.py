@@ -6,7 +6,13 @@ import os
 import pytest
 
 from qshield.runtime.alerting import Alert, AlertRouter
-from qshield.runtime.proxy import ProxyConfig, QShieldProxy, load_bearer_tokens
+from qshield.runtime.proxy import (
+    PendingPrediction,
+    ProxyConfig,
+    ProxyState,
+    QShieldProxy,
+    load_bearer_tokens,
+)
 
 
 def test_failure_mode_defaults_are_explicit_by_policy_mode():
@@ -23,6 +29,10 @@ def test_failure_mode_defaults_are_explicit_by_policy_mode():
         ({"max_workers": 0}, "max_workers"),
         ({"request_queue_size": 0}, "request_queue_size"),
         ({"upstream_timeout": float("nan")}, "finite"),
+        ({"prediction_ttl_seconds": 0}, "prediction_ttl_seconds"),
+        ({"prediction_ttl_seconds": float("nan")}, "prediction_ttl_seconds"),
+        ({"max_pending_predictions": 0}, "max_pending_predictions"),
+        ({"max_pending_predictions": True}, "max_pending_predictions"),
         ({"upstream": "//relative/path"}, "absolute http"),
         ({"upstream": "https://user:password@example.test"}, "credentials"),
         ({"extra_headers": {"X-QShield-Decision": "allow"}}, "reserved"),
@@ -34,7 +44,24 @@ def test_proxy_rejects_unsafe_configuration(kwargs, message):
         ProxyConfig(**kwargs)
 
 
+def test_pending_prediction_state_is_bounded_and_uses_configured_ttl():
+    import time
+
+    state = ProxyState()
+    first = PendingPrediction(circuit_hash="a", ir=None, shots=100)
+    second = PendingPrediction(circuit_hash="b", ir=None, shots=100)
+    assert state.add_pending("job-a", first, ttl_seconds=30, max_pending=1)
+    assert not state.add_pending("job-b", second, ttl_seconds=30, max_pending=1)
+    assert len(state.pending) == 1
+    assert state.pop_pending("job-a", ttl_seconds=30) is first
+
+    expired = PendingPrediction(circuit_hash="old", ir=None, shots=100, created=time.monotonic() - 2)
+    state.pending["job-expired"] = expired
+    assert state.pop_pending("job-expired", ttl_seconds=1) is None
+
+
 def test_bearer_token_config_is_scoped_and_redacted_from_repr():
+
     secret = "s" * 48
     config = ProxyConfig(auth_tokens={secret: ["proxy:read", "proxy:submit"]})
     assert config.auth_tokens[secret] == ("proxy:read", "proxy:submit")

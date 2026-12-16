@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "qshield"
-version = "1.7.2"
+version = "1.7.3"
 description = "Quantum Software Supply Chain Security Framework"
 readme = "README.md"
 license = { text = "Apache-2.0" }

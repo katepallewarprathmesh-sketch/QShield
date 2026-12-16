@@ -76,6 +76,7 @@ class ProxyConfig:
     validate_results: bool = True
     run_static: bool = True
     prediction_ttl_seconds: float = 900.0
+    max_pending_predictions: int = 1024
     prediction_max_qubits: int = 12
     extra_headers: dict[str, str] = field(default_factory=dict)
 
@@ -118,6 +119,12 @@ class ProxyConfig:
             raise TypeError("upstream_timeout must be a finite number greater than zero")
         if not math.isfinite(self.upstream_timeout) or self.upstream_timeout <= 0:
             raise ValueError("upstream_timeout must be a finite number greater than zero")
+        if isinstance(self.prediction_ttl_seconds, bool) or not isinstance(self.prediction_ttl_seconds, (int, float)):
+            raise TypeError("prediction_ttl_seconds must be a finite number greater than zero")
+        if not math.isfinite(self.prediction_ttl_seconds) or self.prediction_ttl_seconds <= 0:
+            raise ValueError("prediction_ttl_seconds must be a finite number greater than zero")
+        if type(self.max_pending_predictions) is not int or not 1 <= self.max_pending_predictions <= 65_536:
+            raise ValueError("max_pending_predictions must be an integer from 1 to 65536")
         if not isinstance(self.upstream, str):
             raise TypeError("upstream must be a URL string")
         parsed_upstream = urlsplit(self.upstream)
@@ -236,17 +243,21 @@ class ProxyState:
         self.lock = threading.Lock()
         self.stats = ProxyStats()
 
-    def add_pending(self, key: str, pred: PendingPrediction) -> None:
+    def add_pending(self, key: str, pred: PendingPrediction, *, ttl_seconds: float, max_pending: int) -> bool:
+        """Store a prediction if capacity permits; never grow beyond the configured cap."""
         with self.lock:
-            self._purge_locked()
+            self._purge_locked(ttl_seconds)
+            if key not in self.pending and len(self.pending) >= max_pending:
+                return False
             self.pending[key] = pred
+            return True
 
-    def pop_pending(self, key: str) -> PendingPrediction | None:
+    def pop_pending(self, key: str, *, ttl_seconds: float) -> PendingPrediction | None:
         with self.lock:
-            self._purge_locked()
+            self._purge_locked(ttl_seconds)
             return self.pending.pop(key, None)
 
-    def _purge_locked(self, ttl: float = 900.0) -> None:
+    def _purge_locked(self, ttl: float) -> None:
         now = time.monotonic()
         stale = [k for k, v in self.pending.items() if now - v.created > ttl]
         for k in stale:
@@ -657,10 +668,32 @@ def make_handler(config: ProxyConfig, router: AlertRouter, state: ProxyState) ->
 
                 if config.validate_results and tc.shots:
                     key = tc.job_id or f"tmp-{id(tc):x}"
-                    if not tc.job_id:
-                        stored_tmp_keys.append(key)
-                    state.add_pending(key, PendingPrediction(circuit_hash=circuit_hash, ir=ir,
-                                                             shots=tc.shots))
+                    stored = state.add_pending(
+                        key,
+                        PendingPrediction(circuit_hash=circuit_hash, ir=ir, shots=tc.shots),
+                        ttl_seconds=config.prediction_ttl_seconds,
+                        max_pending=config.max_pending_predictions,
+                    )
+                    if stored:
+                        coverage_entries[-1]["checks"]["result_validation"] = "pending"
+                        if not tc.job_id:
+                            stored_tmp_keys.append(key)
+                    else:
+                        reason = (
+                            "result validation prediction was not stored because the pending-state "
+                            f"capacity ({config.max_pending_predictions}) is full; results for this job will be unvalidated"
+                        )
+                        reasons.append(reason)
+                        coverage_entries[-1]["status"] = "inconclusive"
+                        coverage_entries[-1]["checks"]["result_validation"] = "not_stored_capacity"
+                        coverage_entries[-1]["reasons"].append(reason)
+                        alerts.append(Alert(
+                            severity="medium",
+                            category="result.validation_capacity",
+                            message=reason,
+                            job_id=tc.job_id,
+                            circuit_hash=circuit_hash,
+                        ))
 
             if blocked is not None and len(coverage_entries) < len(circuits):
                 reasons.append("analysis stopped after a blocking decision; remaining circuits were not checked")
@@ -708,7 +741,7 @@ def make_handler(config: ProxyConfig, router: AlertRouter, state: ProxyState) ->
             if not job_id:
                 tail = path.rstrip("/").rsplit("/", 1)[-1]
                 job_id = tail if tail else None
-            pred = state.pop_pending(job_id) if job_id else None
+            pred = state.pop_pending(job_id, ttl_seconds=config.prediction_ttl_seconds) if job_id else None
             if pred is None:
                 return "unvalidated"
             verdict = validate_counts(pred.ir, result.counts,

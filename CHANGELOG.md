@@ -3,6 +3,11 @@
 All notable changes to QSHIELD. Historical spec annotations live in
 `docs/spec/QSHIELD.md`; this file records released versions.
 
+## [1.7.3] — Bounded runtime result-validation state
+
+### Fixed
+- Bound pending runtime-validation predictions and honor the configured TTL so sustained submissions cannot grow retained circuit state without limit. Capacity exhaustion is surfaced as an explicit inconclusive result-validation state rather than implied as validated.
+
 ## [1.7.2] — Accurate Workbench metrics
 
 ### Fixed
