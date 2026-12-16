@@ -15,14 +15,14 @@
       "bytes": 6906
     },
     {
-      "path": "bootstrap.c6cbb77245e1.js",
-      "sha256": "c6cbb77245e120c65936f523454c9c5bb14217920dc7defa0ee8d971531203b0",
-      "bytes": 14407
+      "path": "bootstrap.8c3cb52d4e55.js",
+      "sha256": "8c3cb52d4e55afb3d2aee2497371137e1975250d69ca8d816a8a3edf08e0776d",
+      "bytes": 14306
     },
     {
       "path": "index.html",
-      "sha256": "6f15e883ce1e266cccaff88fe8682054519580ee2bcf16a9409818755fcfbf02",
-      "bytes": 17390
+      "sha256": "64dc9a55c181897e0f023af0a1d25f6e6ed204fb309eb4948f15f37e5fbd67b5",
+      "bytes": 17387
     },
     {
       "path": "security-architecture.html",
@@ -86,13 +86,13 @@
     },
     {
       "path": "vendor/qshield.whl",
-      "sha256": "20bb71560a09de6b6e4d3c2d89a707a25b5346879782f7ce1873f2830d21cf98",
-      "bytes": 396032
+      "sha256": "805e6fe0c39eac21d583a0e0be518877cd6c4f9a80642408faaf3ecd9bd358eb",
+      "bytes": 395968
     },
     {
       "path": "workbench.html",
-      "sha256": "09c57a797e0a43ab84a1bc34dc3c85a6b64be580358448742f78ed6e3656b570",
-      "bytes": 36512
+      "sha256": "c7127db23ef6ee1f4de14eec5064b0c077609729189d0f26729dbe78da134b11",
+      "bytes": 36535
     }
   ]
 }
