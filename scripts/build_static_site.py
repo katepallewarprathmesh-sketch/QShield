@@ -202,7 +202,11 @@ def _load_workbench_html() -> str:
 
 
 def _render_workbench(bootstrap_src: str = "bootstrap.js") -> str:
-    html = _load_workbench_html().replace("SERVER-SIDE ANALYSIS", "IN-BROWSER ANALYSIS")
+    html = (
+        _load_workbench_html()
+        .replace("SERVER-SIDE ANALYSIS", "IN-BROWSER ANALYSIS")
+        .replace("__QSHIELD_VERSION__", _project_version())
+    )
     for needle in ("</style>", "<body>", "</body>"):
         if html.count(needle) != 1:
             raise RuntimeError(f"WORKBENCH_HTML anchor {needle!r} not unique/found")

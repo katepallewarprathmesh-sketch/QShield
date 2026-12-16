@@ -142,7 +142,6 @@
                         name: 'QSHIELD Workbench',
                         version: engine.version,
                         corpus: { clean: 202, malicious: 215 },
-                        metrics: { tpr: 0.958, fpr: 0.008, runtime_p95_ms: 1.5, static_1000q_s: 2 },
                         capabilities: [
                             'Local-first circuit analysis in the browser',
                             'Evidence-led scans, comparison, robustness, and policy review',

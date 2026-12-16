@@ -247,6 +247,36 @@ def check_site_metrics_match_results() -> None:
         raise Violation("benchmark page is out of date: " + "; ".join(problems))
 
 
+def check_overview_metrics_match_results() -> None:
+    """Workbench and landing-page overview numbers must match measured results."""
+    results_path = ROOT / "benchmarks" / "results" / "benchmark-v1.json"
+    metrics = json.loads(results_path.read_text(encoding="utf-8"))["metrics"]
+    surfaces = {
+        "src/qshield/ui/page.py": ROOT / "src" / "qshield" / "ui" / "page.py",
+        "scripts/site/home.html": ROOT / "scripts" / "site" / "home.html",
+    }
+    problems = []
+    for label, path in surfaces.items():
+        text = path.read_text(encoding="utf-8")
+        for key in ("tpr", "fpr", "precision"):
+            value = f"{float(metrics[key]):.4f}"
+            if value not in text:
+                problems.append(f"{label} missing measured {key}={value}")
+        for unsupported in ("0.958", "0.008", "1.5 ms", "1000-qubit scan", "75 MB peak"):
+            if unsupported in text:
+                problems.append(f"{label} retains unsupported claim {unsupported!r}")
+    server = (ROOT / "src" / "qshield" / "ui" / "server.py").read_text(encoding="utf-8")
+    bootstrap = (ROOT / "scripts" / "site" / "bootstrap.js").read_text(encoding="utf-8")
+    source_bootstrap = (ROOT / "frontend" / "src" / "bootstrap.ts").read_text(encoding="utf-8")
+    for label, text in (("Workbench API", server), ("static API", bootstrap), ("TypeScript API", source_bootstrap)):
+        if "runtime_p95_ms" in text or "static_1000q_s" in text:
+            problems.append(f"{label} exposes unmeasured performance metrics")
+        if "0.958" in text or "0.008" in text:
+            problems.append(f"{label} exposes superseded detection rates")
+    if problems:
+        raise Violation("overview metrics are inconsistent: " + "; ".join(problems))
+
+
 CHECKS = (
     check_no_docs_directory,
     check_t23_has_one_producer,
@@ -256,6 +286,7 @@ CHECKS = (
     check_fixture_copies_match,
     check_leaderboard_matches_results,
     check_site_metrics_match_results,
+    check_overview_metrics_match_results,
 )
 
 

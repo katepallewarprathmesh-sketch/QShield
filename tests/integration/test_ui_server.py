@@ -73,6 +73,9 @@ def test_page_serves(server):
         body = response.read().decode()
         headers = response.headers
     assert status == 200 and "QSHIELD" in body and "Workbench" in body
+    from qshield import __version__
+    assert f"v{__version__}" in body
+    assert "0.958" not in body and "runtime proxy p95" not in body.lower()
     csp = headers["Content-Security-Policy"]
     nonce = re.search(r'<script nonce="([^"]+)"', body)
     assert nonce and f"'nonce-{nonce.group(1)}'" in csp
@@ -124,6 +127,7 @@ def test_overview_and_policies(server):
     status, body = _get(server + "/api/overview")
     overview = json.loads(body)
     assert status == 200 and overview["corpus"]["malicious"] == 215
+    assert "metrics" not in overview
     assert "capabilities" in overview and "limits" not in overview
     status, body = _get(server + "/api/policies")
     data = json.loads(body)

@@ -211,7 +211,7 @@ footer { border-top: 1px solid var(--line); margin: 30px 26px 18px; padding: 14p
   <div class="side-spacer"></div>
 
   <div class="side-foot">
-    <div class="v"><b><span class="dot"></span>v1.5.0</b><span class="pill robust">local-first</span></div>
+    <div class="v"><b><span class="dot"></span>v__QSHIELD_VERSION__</b><span class="pill robust">local-first</span></div>
     <small>Local-first quantum software security review.</small>
   </div>
 </aside>
@@ -231,9 +231,9 @@ footer { border-top: 1px solid var(--line); margin: 30px 26px 18px; padding: 14p
     </div>
     <div class="grid cols-4">
       <div class="card kpi"><h3>Fixture corpus</h3><b>417</b><span>202 clean · 215 malicious QASM</span></div>
-      <div class="card kpi"><h3>Detection (twin-cal.)</h3><b>0.958</b><span>TPR @ δ≥0.1 rigging · FPR 0.008</span></div>
-      <div class="card kpi"><h3>Runtime proxy p95</h3><b>1.5 ms</b><span>measured intercept overhead</span></div>
-      <div class="card kpi"><h3>Static scale</h3><b>~2 s</b><span>1000-qubit scan · ~75 MB peak</span></div>
+      <div class="card kpi"><h3>True positive rate</h3><b>0.5767</b><span>124 / 215 malicious fixtures</span></div>
+      <div class="card kpi"><h3>False positive rate</h3><b>0.0000</b><span>0 / 202 clean fixtures</span></div>
+      <div class="card kpi"><h3>Precision · recall</h3><b>1.0000 · 0.8279</b><span>Fixture-corpus benchmark; not production rates</span></div>
     </div>
 
     <div class="card" style="margin-top:14px">

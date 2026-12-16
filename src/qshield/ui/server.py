@@ -208,7 +208,7 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
             self._send(200, asset, "text/javascript; charset=utf-8")
         elif path == "/":
             nonce = secrets.token_urlsafe(18)
-            page = WORKBENCH_HTML.replace("__CSP_NONCE__", nonce)
+            page = WORKBENCH_HTML.replace("__CSP_NONCE__", nonce).replace("__QSHIELD_VERSION__", __version__)
             policy = (
                 "default-src 'none'; "
                 f"script-src 'nonce-{nonce}'; "
@@ -235,7 +235,6 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
                     "name": "QSHIELD Workbench",
                     "version": __version__,
                     "corpus": {"clean": 202, "malicious": 215},
-                    "metrics": {"tpr": 0.958, "fpr": 0.008, "runtime_p95_ms": 1.5, "static_1000q_s": 2},
                     "capabilities": [
                         "Local-first circuit analysis and review",
                         "Equivalence, robustness, and policy evaluation",

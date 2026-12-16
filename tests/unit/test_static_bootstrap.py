@@ -4,6 +4,7 @@ from pathlib import Path
 _site_builder = runpy.run_path(str(Path(__file__).resolve().parents[2] / "scripts" / "build_static_site.py"))
 _render_workbench = _site_builder["_render_workbench"]
 _render_home = _site_builder["_render_home"]
+_project_version = _site_builder["_project_version"]
 
 
 def test_workbench_can_reference_a_content_hashed_bootstrap():
@@ -13,6 +14,8 @@ def test_workbench_can_reference_a_content_hashed_bootstrap():
     assert 'src="/assets/workbench.js"' not in html
     assert "IN-BROWSER ANALYSIS" in html
     assert "SERVER-SIDE ANALYSIS" not in html
+    assert f"v{_project_version()}" in html
+    assert "__QSHIELD_VERSION__" not in html
 
 
 def test_home_page_links_to_workbench_and_has_current_version():
