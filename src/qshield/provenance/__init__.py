@@ -1,5 +1,11 @@
 """Offline circuit provenance manifests with Ed25519 and ML-DSA signatures."""
 
+from qshield.provenance.braket_snapshot import (
+    BRAKET_SNAPSHOT_SPEC,
+    BraketSnapshotError,
+    build_braket_snapshot,
+    create_braket_snapshot_file,
+)
 from qshield.provenance.manifest import (
     PROVENANCE_SPEC,
     PrivateKeyPassphraseRequired,
@@ -19,13 +25,17 @@ from qshield.provenance.transforms import (
 )
 
 __all__ = [
+    "BRAKET_SNAPSHOT_SPEC",
     "PROVENANCE_SPEC",
     "TRANSFORM_REPORT_SPEC",
+    "BraketSnapshotError",
     "PrivateKeyPassphraseRequired",
     "ProvenanceError",
     "TransformReportError",
     "VerificationResult",
+    "build_braket_snapshot",
     "build_transform_report",
+    "create_braket_snapshot_file",
     "create_manifest",
     "generate_keypair",
     "load_manifest",

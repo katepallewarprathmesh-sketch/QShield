@@ -479,7 +479,7 @@ app.add_typer(sig_app, name="sig")
 runtime_app = typer.Typer(help="Runtime cloud-API monitor (interceptor proxy, M4.1)")
 app.add_typer(runtime_app, name="runtime")
 
-provenance_app = typer.Typer(help="Create and verify offline circuit provenance manifests")
+provenance_app = typer.Typer(help="Create and verify circuit provenance and provider metadata snapshots")
 app.add_typer(provenance_app, name="provenance")
 
 from qshield.cli.baseline_cli import baseline_app  # noqa: E402 - registered after app exists
@@ -536,6 +536,24 @@ def provenance_create(
     except (OSError, ProvenanceError) as exc:
         console.print(f"[red]{exc}[/red]")
         raise typer.Exit(code=2) from exc
+
+
+@provenance_app.command("braket-snapshot")
+def provenance_braket_snapshot(
+    metadata: Path = typer.Argument(..., exists=True, dir_okay=False, help="JSON exported from AwsQuantumTask.metadata()"),
+    output: Path = typer.Option(..., "--output", "-o", help="New snapshot JSON file (never overwrites)"),
+) -> None:
+    """Create a local snapshot of caller-supplied, unverified Braket metadata."""
+    from qshield.provenance import BraketSnapshotError, create_braket_snapshot_file
+
+    try:
+        snapshot = create_braket_snapshot_file(metadata, output)
+    except (OSError, BraketSnapshotError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=2) from exc
+    console.print(f"[yellow]Wrote unverified provider metadata snapshot:[/yellow] {output}")
+    console.print(f"Task: {snapshot['task']['quantum_task_arn']}")
+    console.print("No AWS request was made. Review provider identifiers before sharing this file.")
 
 
 @provenance_app.command("sign")
