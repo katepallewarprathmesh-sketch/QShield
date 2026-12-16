@@ -67,12 +67,14 @@ def build_braket_snapshot(metadata: dict[str, Any], *, source_sha256: str) -> di
     task_arn = _bounded_string(metadata.get("quantumTaskArn"), "quantumTaskArn", required=True)
     if task_arn is None:
         raise BraketSnapshotError("quantumTaskArn is required")
-    if not _ARN_RE.fullmatch(task_arn):
+    if len(task_arn) > 256 or not _ARN_RE.fullmatch(task_arn):
         raise BraketSnapshotError("quantumTaskArn is not a recognized Amazon Braket quantum-task ARN")
 
-    device_arn = _bounded_string(metadata.get("deviceArn"), "deviceArn")
-    if device_arn is None:
-        device_arn = _bounded_string(metadata.get("deviceId"), "deviceId")
+    device_identifier = _bounded_string(metadata.get("deviceArn"), "deviceArn")
+    if device_identifier is None:
+        device_identifier = _bounded_string(metadata.get("deviceId"), "deviceId")
+    if device_identifier is not None and len(device_identifier) > 256:
+        raise BraketSnapshotError("device identifier must be at most 256 characters")
 
     status = _bounded_string(metadata.get("status"), "status", required=True)
     if status is None:
@@ -92,7 +94,7 @@ def build_braket_snapshot(metadata: dict[str, Any], *, source_sha256: str) -> di
         "source_metadata_sha256": source_sha256,
         "task": {
             "quantum_task_arn": task_arn,
-            "device_arn": device_arn,
+            "device_identifier": device_identifier,
             "status": status,
             "shots": shots,
             "created_at": _timestamp(metadata.get("createdAt"), "createdAt"),

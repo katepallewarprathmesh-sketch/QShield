@@ -14,10 +14,10 @@
     "task": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["quantum_task_arn", "device_arn", "status", "shots", "created_at", "ended_at"],
+      "required": ["quantum_task_arn", "device_identifier", "status", "shots", "created_at", "ended_at"],
       "properties": {
-        "quantum_task_arn": {"type": "string", "minLength": 1, "maxLength": 1024},
-        "device_arn": {"type": ["string", "null"], "maxLength": 1024},
+        "quantum_task_arn": {"type": "string", "minLength": 1, "maxLength": 256},
+        "device_identifier": {"type": ["string", "null"], "maxLength": 256},
         "status": {"enum": ["CREATED", "QUEUED", "RUNNING", "COMPLETED", "FAILED", "CANCELLING", "CANCELLED"]},
         "shots": {"type": "integer", "minimum": 0},
         "created_at": {"type": ["string", "null"], "format": "date-time"},

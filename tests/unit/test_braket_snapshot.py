@@ -43,7 +43,7 @@ def test_braket_snapshot_allowlists_metadata_and_disclaims_attestation():
     assert snapshot["source_metadata_sha256"] == hashlib.sha256(raw).hexdigest()
     assert snapshot["task"] == {
         "quantum_task_arn": _metadata()["quantumTaskArn"],
-        "device_arn": _metadata()["deviceArn"],
+        "device_identifier": _metadata()["deviceArn"],
         "status": "COMPLETED",
         "shots": 1000,
         "created_at": "2026-11-12T10:00:00Z",
