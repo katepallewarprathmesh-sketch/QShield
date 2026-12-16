@@ -68,7 +68,12 @@ def test_braket_snapshot_rejects_invalid_status_and_shots():
 
     metadata = _metadata()
     metadata["shots"] = True
-    with pytest.raises(BraketSnapshotError, match="non-negative integer"):
+    with pytest.raises(BraketSnapshotError, match="64-bit integer"):
+        build_braket_snapshot(metadata, source_sha256="a" * 64)
+
+    metadata = _metadata()
+    metadata["shots"] = 2**63
+    with pytest.raises(BraketSnapshotError, match="64-bit integer"):
         build_braket_snapshot(metadata, source_sha256="a" * 64)
 
 
@@ -99,4 +104,8 @@ def test_braket_snapshot_rejects_duplicate_json_fields(tmp_path):
     metadata_path = tmp_path / "duplicate.json"
     metadata_path.write_text('{"quantumTaskArn":"a","quantumTaskArn":"b"}', encoding="utf-8")
     with pytest.raises(BraketSnapshotError, match="duplicate JSON field"):
+        create_braket_snapshot_file(metadata_path, tmp_path / "snapshot.json")
+
+    metadata_path.write_text('{"shots":' + "9" * 5000 + '}', encoding="utf-8")
+    with pytest.raises(BraketSnapshotError, match="bounded UTF-8 JSON"):
         create_braket_snapshot_file(metadata_path, tmp_path / "snapshot.json")

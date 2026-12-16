@@ -83,8 +83,8 @@ def build_braket_snapshot(metadata: dict[str, Any], *, source_sha256: str) -> di
         raise BraketSnapshotError(f"unsupported Braket task status: {status!r}")
 
     shots = metadata.get("shots")
-    if isinstance(shots, bool) or not isinstance(shots, int) or shots < 0:
-        raise BraketSnapshotError("shots must be a non-negative integer")
+    if isinstance(shots, bool) or not isinstance(shots, int) or not 0 <= shots <= (2**63 - 1):
+        raise BraketSnapshotError("shots must be a non-negative 64-bit integer")
 
     return {
         "spec_version": BRAKET_SNAPSHOT_SPEC,
@@ -126,8 +126,8 @@ def create_braket_snapshot_file(metadata_path: str | Path, output_path: str | Pa
         metadata = json.loads(raw.decode("utf-8"), object_pairs_hook=_reject_duplicate_keys)
     except BraketSnapshotError:
         raise
-    except (UnicodeError, json.JSONDecodeError) as exc:
-        raise BraketSnapshotError(f"metadata file must contain valid UTF-8 JSON: {exc}") from exc
+    except (UnicodeError, ValueError, RecursionError) as exc:
+        raise BraketSnapshotError(f"metadata file must contain valid bounded UTF-8 JSON: {exc}") from exc
 
     snapshot = build_braket_snapshot(metadata, source_sha256=hashlib.sha256(raw).hexdigest())
     encoded = (json.dumps(snapshot, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode("utf-8")

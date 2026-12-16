@@ -19,7 +19,7 @@
         "quantum_task_arn": {"type": "string", "minLength": 1, "maxLength": 256},
         "device_identifier": {"type": ["string", "null"], "maxLength": 256},
         "status": {"enum": ["CREATED", "QUEUED", "RUNNING", "COMPLETED", "FAILED", "CANCELLING", "CANCELLED"]},
-        "shots": {"type": "integer", "minimum": 0},
+        "shots": {"type": "integer", "minimum": 0, "maximum": 9223372036854775807},
         "created_at": {"type": ["string", "null"], "format": "date-time"},
         "ended_at": {"type": ["string", "null"], "format": "date-time"}
       }
