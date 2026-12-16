@@ -73,6 +73,24 @@ def test_ml_dsa_provenance_signature_round_trip_and_algorithm_binding(tmp_path):
         verify_manifest(mismatched, public_path.read_bytes())
 
 
+def test_ml_dsa_keygen_reports_unsupported_crypto_backend(monkeypatch):
+    from types import SimpleNamespace
+
+    from cryptography.exceptions import UnsupportedAlgorithm
+
+    from qshield.provenance import manifest
+
+    class UnsupportedMLDSA:
+        @classmethod
+        def generate(cls):
+            raise UnsupportedAlgorithm("backend capability missing")
+
+    fake_module = SimpleNamespace(MLDSA65PrivateKey=UnsupportedMLDSA)
+    monkeypatch.setattr(manifest, "_load_crypto", lambda: (None, None, None, fake_module))
+    with pytest.raises(ProvenanceError, match="unavailable in this cryptography backend"):
+        manifest._generate_private_key("ML-DSA-65")
+
+
 def test_cli_can_generate_ml_dsa_provenance_keys(tmp_path):
     private_path, public_path = tmp_path / "private.pem", tmp_path / "public.pem"
     result = runner.invoke(app, [

@@ -102,7 +102,15 @@ def _generate_private_key(algorithm: str):
             "ML-DSA support requires cryptography 48+ with a compatible backend; "
             "install qshield[pqc-signatures]"
         )
-    return key_type.generate()
+    from cryptography.exceptions import UnsupportedAlgorithm
+
+    try:
+        return key_type.generate()
+    except UnsupportedAlgorithm as exc:
+        raise ProvenanceError(
+            f"{algorithm} is unavailable in this cryptography backend; "
+            "use a backend build that supports ML-DSA"
+        ) from exc
 
 
 def _write_exclusive(path: Path, data: bytes, mode: int) -> None:
