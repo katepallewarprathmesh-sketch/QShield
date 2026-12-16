@@ -1,5 +1,5 @@
 {
-  "qshield_version": "1.7.2",
+  "qshield_version": "1.7.3",
   "pyodide_version": "0.27.7",
   "engine": "real (Pyodide CPython, self-hosted)",
   "ai": "precomputed real outputs on the ancilla fixture; live AI runs locally via qshield ui",
@@ -11,7 +11,7 @@
     },
     {
       "path": "benchmark.html",
-      "sha256": "3ae0cf561640cd9bdb3fe1d96f8bee3db6ecb198cfa5c64cbb30096a74084c0a",
+      "sha256": "8c787c1e4fa38bfa4dbe209697ef986fe877aade82305c1899bd0ff9d0c10650",
       "bytes": 6906
     },
     {
@@ -21,12 +21,12 @@
     },
     {
       "path": "index.html",
-      "sha256": "1b1b810f5743041829aada66ea700962b8b348fc10fc306dce39b9d85e54628b",
+      "sha256": "bcb10b60fe029a4fa7c2943a6eec6ba3d8f0ec32d4eefeb278fd287d611e0dc6",
       "bytes": 17387
     },
     {
       "path": "security-architecture.html",
-      "sha256": "ecf2aa39e7750499bc27593e4ca5db8d643c7f77b7e1ea827cbc453c8d7bc4a9",
+      "sha256": "49e1c818b8760106fbb992977ffb1dbfed9c032ee12e7c29836acc1d17750db7",
       "bytes": 5128
     },
     {
@@ -86,12 +86,12 @@
     },
     {
       "path": "vendor/qshield.whl",
-      "sha256": "c7b9047486eefc62eb92a4222dc8039d4966b745684ee1bac32e1605e99f3a70",
-      "bytes": 395968
+      "sha256": "442df4ba29c12ddf9f198232a80ee7ec15efa433a42c997a79416a2530eac18f",
+      "bytes": 396361
     },
     {
       "path": "workbench.html",
-      "sha256": "e7ff9d4252bcbdb17307c74b8c2492b4a01bd618f134670d362a1545059aef8e",
+      "sha256": "deeb29179c3e92a97093c7e26e5d9605774704dfad836e962dc14ac727ce9583",
       "bytes": 36535
     }
   ]
