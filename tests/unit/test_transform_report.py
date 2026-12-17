@@ -80,6 +80,39 @@ def test_release_gate_approves_only_equivalent_and_records_review_state(tmp_path
     jsonschema.validate(report, json.loads(schema_path.read_text(encoding="utf-8")))
 
 
+def test_signed_release_gate_evidence_verifies_and_detects_tampering(tmp_path):
+    source = _qasm(tmp_path / "source.qasm", "qreg q[1];\\nh q[0];\\nh q[0];\\n")
+    identity = _qasm(tmp_path / "identity.qasm", "qreg q[1];\\nid q[0];\\n")
+    private_key, public_key = tmp_path / "private.pem", tmp_path / "public.pem"
+    from qshield.provenance import generate_keypair, verify_release_evidence
+
+    generate_keypair(private_key, public_key)
+    report_path = tmp_path / "signed-release.json"
+    result = runner.invoke(app, [
+        "provenance", "release-gate", str(source), "--stage", f"cancel-h={identity}",
+        "--private-key", str(private_key), "--output", str(report_path),
+    ])
+    assert result.exit_code == 0, result.output
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    assert verify_release_evidence(report, public_key.read_bytes())["algorithm"] == "Ed25519"
+    import jsonschema
+
+    schema_path = Path(__file__).parents[2] / "src/qshield/provenance/transform-report-v1.schema.json"
+    jsonschema.validate(report, json.loads(schema_path.read_text(encoding="utf-8")))
+
+    verify = runner.invoke(app, [
+        "provenance", "release-verify", str(report_path), "--public-key", str(public_key),
+    ])
+    assert verify.exit_code == 0, verify.output
+    report["release_gate"]["decision"] = "blocked"
+    import pytest
+
+    from qshield.provenance import ProvenanceError
+
+    with pytest.raises(ProvenanceError, match="signature is invalid"):
+        verify_release_evidence(report, public_key.read_bytes())
+
+
 def test_release_gate_requires_review_for_unknown_semantics(tmp_path):
     source = _qasm(tmp_path / "source.qasm", "qreg q[1];\\nh q[0];\\n")
     measured = _qasm(tmp_path / "measured.qasm", "qreg q[2];\\nh q[0];\\n")

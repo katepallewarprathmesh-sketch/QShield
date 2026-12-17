@@ -616,6 +616,7 @@ def provenance_release_gate(
     original: Path = typer.Argument(..., exists=True, dir_okay=False, help="Approved pre-transpilation OpenQASM circuit"),
     stage: list[str] = typer.Option([], "--stage", help="Pass output as LABEL=FILE; repeat in pipeline order"),
     output: Path | None = typer.Option(None, "--output", "-o", help="Write reviewable JSON evidence here"),
+    private_key: Path | None = typer.Option(None, "--private-key", help="Optionally sign evidence with Ed25519 or ML-DSA PEM key"),
     formal: bool = typer.Option(False, "--formal", help="Prefer ZX-calculus before bounded exact-unitary checks"),
     tolerance: float = typer.Option(1e-6, "--tolerance", help="Frobenius tolerance for exact-unitary comparisons"),
 ) -> None:
@@ -653,6 +654,19 @@ def provenance_release_gate(
             "Human approval is not implied by an equivalent result; this is a technical gate decision only.",
         ],
     }
+    if private_key is not None:
+        from qshield.provenance import PrivateKeyPassphraseRequired, ProvenanceError, sign_release_evidence
+
+        try:
+            pem = private_key.read_bytes()
+            try:
+                report = sign_release_evidence(report, pem)
+            except PrivateKeyPassphraseRequired:
+                entered = typer.prompt("Private-key passphrase", hide_input=True)
+                report = sign_release_evidence(report, pem, passphrase=entered.encode("utf-8"))
+        except (OSError, ProvenanceError) as exc:
+            console.print(f"[red]Could not sign release evidence:[/red] {exc}")
+            raise typer.Exit(code=2) from exc
     rendered = json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
     if output is None:
         typer.echo(rendered, nl=False)
@@ -660,8 +674,35 @@ def provenance_release_gate(
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(rendered, encoding="utf-8")
         console.print(f"Wrote release evidence: {output}")
+    if "signature" in report:
+        console.print(f"Signed evidence: {report['signature']['algorithm']} {report['signature']['key_id']}")
     console.print(f"Release gate: {decision.upper()}")
     raise typer.Exit(code={"approved": 0, "blocked": 1, "review_required": 2}[decision])
+
+
+@provenance_app.command("release-verify")
+def provenance_release_verify(
+    report_path: Path = typer.Argument(..., exists=True, dir_okay=False, help="Signed release-gate JSON evidence"),
+    public_key: Path = typer.Option(..., "--public-key", help="Trusted Ed25519 or ML-DSA PEM public key"),
+) -> None:
+    """Verify a QShield release-gate evidence signature; does not approve the release."""
+    import json
+
+    from qshield.provenance import ProvenanceError, verify_release_evidence
+
+    try:
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+        if not isinstance(report, dict):
+            console.print("[red]Release evidence verification failed:[/red] expected a JSON object")
+            raise typer.Exit(code=1)
+        signer = verify_release_evidence(report, public_key.read_bytes())
+    except (OSError, UnicodeError, json.JSONDecodeError, ProvenanceError) as exc:
+        console.print(f"[red]Release evidence verification failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+    console.print(f"[green]Signature valid ({signer['algorithm']})[/green]")
+    console.print(f"Signer key ID: {signer['key_id']}")
+    console.print(f"Recorded gate decision: {report['release_gate']['decision']}")
+    console.print("Signature validity is not provider attestation, execution proof, or human review.")
 
 
 @provenance_app.command("transform-report")

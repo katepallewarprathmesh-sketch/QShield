@@ -37,6 +37,17 @@
       }
     },
     "limitations": {"type": "array", "items": {"type": "string"}},
+    "signature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["algorithm", "key_id", "value", "purpose"],
+      "properties": {
+        "algorithm": {"enum": ["Ed25519", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87"]},
+        "key_id": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "value": {"type": "string", "minLength": 1},
+        "purpose": {"const": "qshield-release-gate-evidence-v1"}
+      }
+    },
     "release_gate": {
       "type": "object",
       "additionalProperties": false,

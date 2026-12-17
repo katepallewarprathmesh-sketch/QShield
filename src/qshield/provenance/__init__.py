@@ -18,6 +18,7 @@ from qshield.provenance.manifest import (
     verify_manifest,
     write_manifest,
 )
+from qshield.provenance.release_evidence import sign_release_evidence, verify_release_evidence
 from qshield.provenance.transforms import (
     TRANSFORM_REPORT_SPEC,
     TransformReportError,
@@ -40,6 +41,8 @@ __all__ = [
     "generate_keypair",
     "load_manifest",
     "sign_manifest",
+    "sign_release_evidence",
     "verify_manifest",
+    "verify_release_evidence",
     "write_manifest",
 ]

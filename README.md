@@ -101,6 +101,19 @@ qshield runtime validate-results circuit.qasm counts.json --json
 
 `counts.json` is a JSON object such as `{\"00\": 502, \"11\": 498}`. Exit status: `0` statistically consistent, `1` statistically inconsistent, `2` unavailable/invalid. A mismatch may be normal device noise, drift, or mapping; it is not evidence of an attack. A match is not provider attestation or proof of execution. The current implementation uses a Monte Carlo multinomial Pearson goodness-of-fit test (default 9,999 null samples), reports an approximate 95% Wilson interval for the simulation p-value and total-variation effect size, tries both common bit orders, and applies a Bonferroni correction for that selection. This quantifies sampling uncertainty but does not model device noise or turn statistical deviation into an attack finding.
 
+## Circuit release gate
+
+Compare an approved circuit to ordered transpiler outputs. QShield approves only established equivalence, requires review for inconclusive results, and blocks proven differences. Optional offline signing makes the JSON evidence tamper-evident relative to the trusted public key:
+
+```bash
+qshield provenance release-gate approved.qasm \
+  --stage transpile=transpiled.qasm --formal \
+  --private-key release-key.pem --output release-evidence.json
+qshield provenance release-verify release-evidence.json --public-key release-pub.pem
+```
+
+Signatures bind the report to a key; they do not establish signer identity, run the transpiler, replace human review, or attest provider/hardware execution. The report records `not_reviewed` unless independently reviewed outside this command.
+
 ## Annealer models
 
 If you submit a QUBO or Ising model to a solver rather than a circuit, `qshield audit-qubo` checks it first:
