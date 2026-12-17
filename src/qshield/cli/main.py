@@ -1103,6 +1103,85 @@ def runtime_audit_verify(
         console.print("[dim]Tip: pass --expected-head from an independently retained chain head for full verification.[/dim]")
 
 
+def _load_result_counts(path: Path, *, max_bytes: int = 1_048_576) -> dict[str, int]:
+    import json
+
+    with path.open("rb") as stream:
+        raw = stream.read(max_bytes + 1)
+    if len(raw) > max_bytes:
+        raise ValueError(f"counts file exceeds {max_bytes} bytes")
+
+    def reject_duplicates(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f"duplicate JSON key: {key}")
+            result[key] = value
+        return result
+
+    counts = json.loads(raw.decode("utf-8"), object_pairs_hook=reject_duplicates)
+    if not isinstance(counts, dict) or not counts:
+        raise ValueError("counts JSON must be a non-empty object")
+    if any(not isinstance(key, str) or not key or len(key) > 256 for key in counts):
+        raise ValueError("counts keys must be non-empty strings of at most 256 characters")
+    if any(type(value) is not int or value < 0 for value in counts.values()):
+        raise ValueError("each count must be a non-negative integer (booleans are not counts)")
+    if sum(counts.values()) > 2**63 - 1:
+        raise ValueError("total shot count exceeds the supported 64-bit range")
+    return counts
+
+
+@runtime_app.command("validate-results")
+def runtime_validate_results(
+    circuit: Path = typer.Argument(..., exists=True, dir_okay=False, help="OpenQASM circuit with measurement declarations"),
+    counts_file: Path = typer.Argument(..., exists=True, dir_okay=False, help="JSON object mapping measured bitstrings to non-negative counts"),
+    output_json: bool = typer.Option(False, "--json", help="Emit a machine-readable verdict"),
+    max_qubits: int = typer.Option(12, "--max-qubits", min=1, max=12, help="Maximum qubits for exact ideal simulation (hard cap 12)"),
+    significance: float = typer.Option(0.01, "--significance", min=0.000001, max=0.5, help="Chi-square significance level"),
+) -> None:
+    """Compare supplied result counts to an exact ideal simulator distribution.
+
+    A mismatch may be caused by ordinary hardware noise or mapping differences;
+    this check is not an attack detector or proof of execution integrity.
+    """
+    import json
+
+    from qshield.core.parsers.qasm_parser import parse_qasm
+    from qshield.runtime.validation import validate_counts
+
+    try:
+        counts = _load_result_counts(counts_file)
+        ir = parse_qasm(circuit.read_text(encoding="utf-8"), name=circuit.name)
+    except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
+        console.print(f"[red]Could not load circuit/counts input: {exc}[/red]")
+        raise typer.Exit(code=2) from exc
+
+    verdict = validate_counts(ir, counts, max_qubits=max_qubits, significance=significance)
+    payload = {
+        "verdict": verdict.status,
+        "shots": verdict.shots,
+        "bit_order": verdict.bit_order,
+        "chi2": verdict.chi2,
+        "p_value": verdict.p_value,
+        "reason": verdict.reason,
+        "details": verdict.details,
+        "limitations": [
+            "The reference is an ideal exact simulator, not a calibrated noise model.",
+            "A mismatch may reflect ordinary device noise, measurement mapping, or drift; it is not proof of an attack.",
+            "A match does not prove the provider executed this circuit or rule out a compromised backend.",
+        ],
+    }
+    if output_json:
+        typer.echo(json.dumps(payload, ensure_ascii=False, sort_keys=True))
+    else:
+        console.print(f"Ideal-simulator comparison: {verdict.status.upper()}")
+        console.print(f"Shots: {verdict.shots}; bit order: {verdict.bit_order or 'unavailable'}")
+        console.print(verdict.reason)
+        console.print("[dim]A mismatch is not proof of an attack; a match is not execution attestation.[/dim]")
+
+    raise typer.Exit(code={"match": 0, "mismatch": 1, "unavailable": 2}[verdict.status])
+
+
 @runtime_app.command("check")
 def runtime_check(
     circuit: Path = typer.Argument(..., help="QASM circuit file to inspect"),
