@@ -592,7 +592,7 @@ def provenance_sign(
 @provenance_app.command("verify")
 def provenance_verify(
     manifest_path: Path = typer.Argument(..., exists=True, dir_okay=False, help="Signed provenance JSON file"),
-    public_key: Path = typer.Option(..., "--public-key", help="Trusted Ed25519 PEM public key"),
+    public_key: Path = typer.Option(..., "--public-key", help="Trusted Ed25519 or ML-DSA PEM public key"),
     circuit: Path | None = typer.Option(None, "--circuit", exists=True, dir_okay=False, help="Also check a local source file against the manifest"),
 ) -> None:
     """Verify an offline provenance signature and optionally its source circuit."""
@@ -604,7 +604,7 @@ def provenance_verify(
     except (OSError, ProvenanceError) as exc:
         console.print(f"[red]Verification failed:[/red] {exc}")
         raise typer.Exit(code=1) from exc
-    console.print("[green]Signature valid (Ed25519)[/green]")
+    console.print(f"[green]Signature valid ({manifest['signature']['algorithm']})[/green]")
     console.print(f"Signer: {result.key_id}")
     console.print(f"Circuit SHA-256: {result.circuit_sha256}")
     if circuit is not None:

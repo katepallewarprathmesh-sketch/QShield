@@ -103,6 +103,16 @@ def test_cli_can_generate_ml_dsa_provenance_keys(tmp_path):
     assert signed["signature"]["algorithm"] == "ML-DSA-65"
     assert verify_manifest(signed, public_path.read_bytes())
 
+    manifest_path = tmp_path / "signed.json"
+    public_key_path = tmp_path / "public.pem"
+    write_manifest(manifest_path, signed)
+    public_key_path.write_bytes(public_path.read_bytes())
+    verified = runner.invoke(app, [
+        "provenance", "verify", str(manifest_path), "--public-key", str(public_key_path),
+    ])
+    assert verified.exit_code == 0, verified.output
+    assert "Signature valid (ML-DSA-65)" in verified.output
+
 
 def test_tampered_manifest_wrong_key_and_changed_source_are_rejected(tmp_path):
     circuit = _source(tmp_path / "bell.qasm")
