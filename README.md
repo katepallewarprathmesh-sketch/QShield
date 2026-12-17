@@ -103,7 +103,7 @@ qshield runtime validate-results circuit.qasm counts.json --json
 
 ## Circuit release gate
 
-Compare an approved circuit to ordered transpiler outputs. QShield approves only established equivalence, requires review for inconclusive results, and blocks proven differences. Optional offline signing makes the JSON evidence tamper-evident relative to the trusted public key:
+Compare an approved circuit to ordered transpiler outputs. QShield emits three-valued `verification_state` (`verified`, `disproven`, `inconclusive`) alongside the policy decision: it approves only established equivalence, requires review for inconclusive results, and blocks proven differences. `verified` is always scoped to the method and assumptions recorded in the report. Optional offline signing makes the JSON evidence tamper-evident relative to the trusted public key:
 
 ```bash
 qshield provenance release-gate approved.qasm \

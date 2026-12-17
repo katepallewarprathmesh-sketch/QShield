@@ -643,8 +643,14 @@ def provenance_release_gate(
 
     status = report["overall_status"]
     decision = {"equivalent": "approved", "inconclusive": "review_required", "not_equivalent": "blocked"}[status]
+    verification_state = {
+        "equivalent": "verified",
+        "not_equivalent": "disproven",
+        "inconclusive": "inconclusive",
+    }[status]
     report["release_gate"] = {
         "decision": decision,
+        "verification_state": verification_state,
         "policy": "approve only when every supplied transformation is established equivalent; inconclusive requires human review",
         "review_status": "not_reviewed",
         "evidence_level": "E3" if status == "equivalent" else "E1",

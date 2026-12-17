@@ -36,6 +36,16 @@ def test_equivalent_and_not_equivalent_steps_have_digests_and_methods(tmp_path):
     assert different["transforms"][0]["comparison"]["status"] == "not_equivalent"
 
 
+def test_exact_unitary_equivalence_is_invariant_to_global_phase(tmp_path):
+    rx = _qasm(tmp_path / "rx.qasm", "qreg q[1];\nrx(pi) q[0];\n")
+    x_gate = _qasm(tmp_path / "x.qasm", "qreg q[1];\nx q[0];\n")
+    report = build_transform_report(rx, [("global-phase", x_gate)])
+    comparison = report["transforms"][0]["comparison"]
+    assert comparison["status"] == "equivalent"
+    assert comparison["method"] == "exact_unitary"
+    assert "up to global phase" in comparison["scope"]
+
+
 def test_pipeline_is_sequential_and_inconclusive_is_not_a_pass(tmp_path):
     source = _qasm(tmp_path / "source.qasm", "qreg q[2];\nh q[0];\n")
     same = _qasm(tmp_path / "same.qasm", "qreg q[2];\nh q[0];\n")
@@ -72,6 +82,7 @@ def test_release_gate_approves_only_equivalent_and_records_review_state(tmp_path
     assert result.exit_code == 0, result.output
     report = json.loads(output.read_text(encoding="utf-8"))
     assert report["release_gate"]["decision"] == "approved"
+    assert report["release_gate"]["verification_state"] == "verified"
     assert report["release_gate"]["review_status"] == "not_reviewed"
     assert report["release_gate"]["evidence_level"] == "E3"
     import jsonschema
@@ -127,6 +138,20 @@ def test_transform_comparison_does_not_ignore_mid_circuit_measurement_position(t
     assert report["transforms"][0]["comparison"]["method"] == "unsupported_measurement_order"
 
 
+def test_release_gate_marks_proven_difference_disproven(tmp_path):
+    source = _qasm(tmp_path / "source.qasm", "qreg q[1];\nid q[0];\n")
+    changed = _qasm(tmp_path / "changed.qasm", "qreg q[1];\nx q[0];\n")
+    output = tmp_path / "blocked.json"
+    result = runner.invoke(app, [
+        "provenance", "release-gate", str(source), "--stage", f"add-x={changed}",
+        "--output", str(output),
+    ])
+    assert result.exit_code == 1
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert report["release_gate"]["decision"] == "blocked"
+    assert report["release_gate"]["verification_state"] == "disproven"
+
+
 def test_release_gate_requires_review_for_unknown_semantics(tmp_path):
     source = _qasm(tmp_path / "source.qasm", "qreg q[1];\\nh q[0];\\n")
     measured = _qasm(tmp_path / "measured.qasm", "qreg q[2];\\nh q[0];\\n")
@@ -136,6 +161,7 @@ def test_release_gate_requires_review_for_unknown_semantics(tmp_path):
     assert result.exit_code == 2, result.output
     report = json.loads(result.output.split("Release gate:")[0])
     assert report["release_gate"]["decision"] == "review_required"
+    assert report["release_gate"]["verification_state"] == "inconclusive"
 
 
 def test_cli_writes_json_and_returns_nonzero_for_inconclusive(tmp_path):

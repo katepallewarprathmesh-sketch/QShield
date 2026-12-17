@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install pinned QShield build
-        run: python -m pip install "qshield[formal,provenance] @ git+https://github.com/katepallewarprathmesh-sketch/QShield.git@825acfd37fde96a9ae528780cb806234d2221726"
+        run: python -m pip install "qshield[formal,provenance] @ git+https://github.com/katepallewarprathmesh-sketch/QShield.git@7700f991d2e0fbfa92d874c2b32235ac6273dedc"
       - name: Evaluate circuit change
         id: gate
         shell: bash
