@@ -343,6 +343,7 @@ def _parse_qasm_impl(
     measurements: list[tuple[int, int]] = []
     metadata: dict = {"includes": [], "barriers": 0, "resets": 0, "conditional_ops": 0, "warnings": []}
     gate_counter = 0
+    measurement_seen = False
     q_offset = 0
     c_offset = 0
     version = "2.0"
@@ -354,6 +355,8 @@ def _parse_qasm_impl(
 
     def add_gate(gate_name: str, params: list[float], qubits: list[int], index: int):
         nonlocal gate_counter
+        if measurement_seen:
+            metadata["post_measurement_gates"] = True
         if gate_counter >= max_gates:
             raise QASMParseError(f"Gate count exceeds cap of {max_gates}")
         if gate_counter & 0xFF == 0 and time.monotonic() - t_start > time_budget_s:
@@ -448,7 +451,10 @@ def _parse_qasm_impl(
                 raise QASMParseError(
                     f"measure size mismatch: {len(src_qubits)} qubits vs {len(dst_bits)} bits"
                 )
+            if {clbit for _, clbit in measurements} & set(dst_bits):
+                metadata["unsupported_measurement_mapping"] = True
             measurements.extend(zip(src_qubits, dst_bits, strict=True))
+            measurement_seen = True
             continue
 
         mod_match = _QASM3_MOD_RE.match(stmt)
@@ -476,6 +482,8 @@ def _parse_qasm_impl(
                 raise QASMParseError(
                     f"{'@'.join(mods)} @ {gname} acts on {expected} qubit(s), got {len(qubits)}"
                 )
+            if measurement_seen:
+                metadata["post_measurement_gates"] = True
             node = GateNode(
                 gate_id=new_gate_id(),
                 gate_name="_".join(reversed(mods)) + "_" + canonical,

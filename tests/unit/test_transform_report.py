@@ -113,6 +113,20 @@ def test_signed_release_gate_evidence_verifies_and_detects_tampering(tmp_path):
         verify_release_evidence(report, public_key.read_bytes())
 
 
+def test_transform_comparison_does_not_ignore_mid_circuit_measurement_position(tmp_path):
+    mid_measure = _qasm(
+        tmp_path / "mid.qasm",
+        "qreg q[1];\ncreg c[2];\nh q[0];\nmeasure q[0] -> c[0];\nx q[0];\nmeasure q[0] -> c[1];\n",
+    )
+    terminal_measure = _qasm(
+        tmp_path / "terminal.qasm",
+        "qreg q[1];\ncreg c[2];\nh q[0];\nx q[0];\nmeasure q[0] -> c[0];\nmeasure q[0] -> c[1];\n",
+    )
+    report = build_transform_report(mid_measure, [("reorder-measure", terminal_measure)])
+    assert report["overall_status"] == "inconclusive"
+    assert report["transforms"][0]["comparison"]["method"] == "unsupported_measurement_order"
+
+
 def test_release_gate_requires_review_for_unknown_semantics(tmp_path):
     source = _qasm(tmp_path / "source.qasm", "qreg q[1];\\nh q[0];\\n")
     measured = _qasm(tmp_path / "measured.qasm", "qreg q[2];\\nh q[0];\\n")

@@ -2,10 +2,10 @@
 
 When a backend returns a counts histogram we can ask: is this consistent
 with the circuit's Born distribution? QSHIELD computes the ideal
-distribution *exactly* for unconditioned circuits up to 12 qubits — by the
-deferred-measurement principle this covers mid-circuit measurements too, as
-long as no classically-conditional operations or resets are present — and
-returns ``unavailable`` — never a guess — otherwise.
+distribution *exactly* for supported terminal-measurement circuits up to 12
+qubits. Mid-circuit measurements followed by gates, overwritten measurement
+outputs, classically conditional operations, resets, and unsupported gates
+return ``unavailable`` — never a guess.
 
 Both provider bit-order conventions are tried (MSB: qubit 0 leftmost,
 matching the sandbox; LSB: reversed, matching Qiskit/Cirq counts keys).
@@ -31,7 +31,6 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from qshield.core.circuit_ir import CircuitIR
-from qshield.dynamic.statistical_tests import chi_squared_test
 
 DEFAULT_SIGNIFICANCE = 0.01
 
@@ -50,19 +49,25 @@ class ResultVerdict:
 def ideal_probabilities(ir: CircuitIR, *, max_qubits: int = 12) -> dict[str, float] | None:
     """Exact distribution over clbit strings, or None when not computable.
 
-    By the deferred-measurement principle, circuits with only *unconditional*
-    gates have the same outcome distribution when all measurements are moved
-    to the end. CircuitIR cannot represent measurement positions, so we rely
-    on that theorem rather than on positional bookkeeping: we evolve all
-    gates ignoring measurements, take the Born distribution, and marginalise
-    onto the measured clbits. Classically-conditional operations and resets
-    are rejected up front (they invalidate the theorem).
+    CircuitIR stores terminal measurement mappings separately from its gate
+    list, but otherwise discards measurement positions. Therefore this exact
+    method accepts only circuits whose measurements are terminal and whose
+    classical-bit mapping is unambiguous. Mid-circuit measurements followed by
+    gates are rejected: simply deleting measurement from a sequence is not
+    generally semantics-preserving because measurement dephases the state.
+    Classically conditional operations, resets, and overwritten classical
+    measurement targets are also rejected.
     """
     from qshield.core.circuit_ir import embed_gate_matrix
     from qshield.core.gate_database import GATE_DB
 
     metadata = ir.metadata or {}
-    if metadata.get("conditional_ops") or metadata.get("resets"):
+    if (
+        metadata.get("conditional_ops")
+        or metadata.get("resets")
+        or metadata.get("post_measurement_gates")
+        or metadata.get("unsupported_measurement_mapping")
+    ):
         return None
     if not ir.measurements:
         return None
@@ -96,28 +101,6 @@ def ideal_probabilities(ir: CircuitIR, *, max_qubits: int = 12) -> dict[str, flo
     return dist
 
 
-def _match_bit_order(
-    counts: dict[str, int],
-    probs: dict[str, float],
-) -> tuple[str | None, float | None, float | None]:
-    """Return (bit_order, chi2, p_value) for whichever order fits, else (None, None, None)."""
-    candidates: dict[str, dict[str, int]] = {
-        "msb": counts,
-        "lsb": {k[::-1]: v for k, v in counts.items()},
-    }
-    best_order: str | None = None
-    best_chi: float | None = None
-    best_p: float | None = None
-    for order, mapped in candidates.items():
-        try:
-            chi2, p = chi_squared_test(mapped, probs)
-        except ValueError:
-            continue
-        if best_p is None or p > best_p:
-            best_order, best_chi, best_p = order, chi2, p
-    return best_order, best_chi, best_p
-
-
 def _monte_carlo_gof(
     observed: dict[str, int],
     probabilities: dict[str, float],
@@ -130,8 +113,13 @@ def _monte_carlo_gof(
     p = np.array([probabilities.get(key, 0.0) for key in keys], dtype=float)
     obs = np.array([observed.get(key, 0) for key in keys], dtype=float)
     total = int(obs.sum())
-    if total <= 0 or np.any(obs[p == 0] > 0):
-        return float("inf"), 0.0, (0.0, min(1.0, 1.96 / (replicates + 1))), float("inf")
+    if total <= 0:
+        return float("inf"), 0.0, (0.0, 0.0), float("inf")
+    if np.any(obs[p == 0] > 0):
+        # The null assigns exactly zero probability to an observed outcome, so
+        # this is a mathematical zero p-value, not a Monte Carlo estimate.
+        tv = float(0.5 * np.sum(np.abs(obs / total - p)))
+        return float("inf"), 0.0, (0.0, 0.0), tv
     support = p > 0
     p = p[support]
     p /= p.sum()
@@ -169,15 +157,23 @@ def validate_counts(
     seed: int | None = 0,
 ) -> ResultVerdict:
     """Compare an observed counts histogram with the ideal Born distribution."""
+    if not isinstance(counts, dict) or not counts:
+        return ResultVerdict(status="unavailable", reason="empty or invalid counts histogram", shots=0)
+    if any(not isinstance(key, str) or type(value) is not int or value < 0 for key, value in counts.items()):
+        return ResultVerdict(status="unavailable", reason="count keys must be strings and values non-negative integers", shots=0)
     total = sum(counts.values())
+    if total > 2**63 - 1:
+        return ResultVerdict(status="unavailable", reason="total shot count exceeds supported 64-bit range", shots=total)
     if total == 0:
         return ResultVerdict(status="unavailable", reason="empty counts histogram", shots=0)
     probs = ideal_probabilities(ir, max_qubits=max_qubits)
     if probs is None:
         return ResultVerdict(
             status="unavailable",
-            reason=f"exact prediction unavailable (unsupported semantics, or > {max_qubits} qubits, "
-                   f"or non-unitary gate)",
+            reason=(
+                f"exact prediction unavailable (unsupported semantics, nonterminal or ambiguous measurements, "
+                f"or > {max_qubits} qubits)"
+            ),
             shots=total,
         )
     if not 999 <= monte_carlo_replicates <= 100_000:
@@ -214,7 +210,7 @@ def validate_counts(
     ok = p >= significance
     return ResultVerdict(
         status="match" if ok else "mismatch",
-        chi2=float(chi2),
+        chi2=float(chi2) if np.isfinite(chi2) else None,
         p_value=float(p),
         reason="counts are statistically consistent with the ideal Born distribution" if ok
                else f"counts deviate from the ideal Born distribution (χ²={chi2:.2f}, p={p:.2e}); "

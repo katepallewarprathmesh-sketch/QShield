@@ -1271,7 +1271,7 @@ def runtime_validate_results(
         ],
     }
     if output_json:
-        typer.echo(json.dumps(payload, ensure_ascii=False, sort_keys=True))
+        typer.echo(json.dumps(payload, ensure_ascii=False, sort_keys=True, allow_nan=False))
     else:
         console.print(f"Ideal-simulator comparison: {verdict.status.upper()}")
         console.print(f"Shots: {verdict.shots}; bit order: {verdict.bit_order or 'unavailable'}")

@@ -43,6 +43,21 @@ def test_validate_results_mismatch_is_separate_from_attack_claim(tmp_path):
     assert "not proof of an attack" in data["limitations"][1]
 
 
+def test_validate_results_zero_probability_outcome_emits_strict_json(tmp_path):
+    circuit, counts = _files(tmp_path, '{"00": 10}')
+    circuit.write_text(
+        "OPENQASM 2.0;\nqreg q[1];\ncreg c[1];\nx q[0];\nmeasure q -> c;\n",
+        encoding="utf-8",
+    )
+    counts.write_text('{"0": 10}', encoding="utf-8")
+    result = runner.invoke(app, ["runtime", "validate-results", str(circuit), str(counts), "--json"])
+    assert result.exit_code == 1
+    data = json.loads(result.output, parse_constant=lambda value: (_ for _ in ()).throw(ValueError(value)))
+    assert data["verdict"] == "mismatch"
+    assert data["chi2"] is None
+    assert data["p_value"] == 0.0
+
+
 def test_validate_results_unavailable_is_not_pass(tmp_path):
     circuit, counts = _files(
         tmp_path,

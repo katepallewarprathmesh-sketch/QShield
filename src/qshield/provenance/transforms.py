@@ -41,6 +41,14 @@ def _identity(path: Path) -> tuple[Any, dict[str, str]]:
 
 
 def _decision(before: Any, after: Any, *, tolerance: float, prefer_formal: bool) -> dict[str, str]:
+    unsupported_measurement = ("post_measurement_gates", "unsupported_measurement_mapping")
+    if any((ir.metadata or {}).get(flag) for ir in (before, after) for flag in unsupported_measurement):
+        return {
+            "status": "inconclusive",
+            "method": "unsupported_measurement_order",
+            "scope": "none",
+            "message": "CircuitIR does not preserve measurement positions or overwritten classical-bit semantics; equivalence is not established",
+        }
     if before.num_qubits != after.num_qubits:
         return {
             "status": "inconclusive",

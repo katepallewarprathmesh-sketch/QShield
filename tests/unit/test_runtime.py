@@ -137,14 +137,15 @@ class TestValidation:
         verdict = validation.validate_counts(ir2, {"1": 100})
         assert verdict.status == "match"
 
-    def test_mid_circuit_measurement_is_predicted_exactly(self):
-        # deferred-measurement principle: unconditioned mid-circuit
-        # measurement has the same distribution as the terminal version
-        ir = parse_qasm("OPENQASM 2.0;\nqreg q[2];\ncreg c[2];\nh q[0];\nmeasure q[0] -> c[0];\ncx q[0], q[1];\nmeasure q[1] -> c[1];\n")
-        verdict = validation.validate_counts(ir, {"00": 500, "11": 500})
-        assert verdict.status == "match"
-        bad = validation.validate_counts(ir, {"01": 1000})
-        assert bad.status == "mismatch"
+    def test_mid_circuit_measurement_followed_by_gate_is_unavailable(self):
+        # H-measure-H-measure has a 50/50 second outcome after dephasing;
+        # deleting the first measurement would incorrectly predict determinism.
+        ir = parse_qasm(
+            "OPENQASM 2.0;\nqreg q[1];\ncreg c[2];\nh q[0];\n"
+            "measure q[0] -> c[0];\nh q[0];\nmeasure q[0] -> c[1];\n"
+        )
+        assert ir.metadata.get("post_measurement_gates") is True
+        assert validation.validate_counts(ir, {"00": 50, "01": 50}).status == "unavailable"
 
     def test_conditional_ops_unavailable(self):
         ir = parse_qasm("OPENQASM 2.0;\nqreg q[1];\ncreg c[1];\nx q[0];\nmeasure q[0] -> c[0];\nif (c == 1) x q[0];\n")

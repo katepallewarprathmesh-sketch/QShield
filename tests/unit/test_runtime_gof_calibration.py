@@ -60,6 +60,28 @@ def test_counts_with_wrong_classical_width_are_unavailable_not_impossible_outcom
     assert "classical width" in result.reason
 
 
+def test_impossible_zero_probability_outcome_has_exact_zero_p_and_bounded_effect_size():
+    deterministic = parse_qasm(
+        "OPENQASM 2.0;\nqreg q[1];\ncreg c[1];\nmeasure q -> c;\n"
+    )
+    result = validate_counts(
+        deterministic,
+        {"1": 20},
+        monte_carlo_replicates=999,
+        seed=3,
+    )
+    assert result.status == "mismatch"
+    assert result.p_value == 0.0
+    assert result.details["total_variation_distance"] == 1.0
+    assert result.details["adjusted_p_value_wilson_95_ci"] == [0.0, 0.0]
+
+
+def test_api_rejects_boolean_counts():
+    result = validate_counts(MEASURED_QUBIT, {"0": True}, monte_carlo_replicates=999)
+    assert result.status == "unavailable"
+    assert "non-negative integers" in result.reason
+
+
 def test_random_seed_mode_records_replayable_seed():
     result = validate_counts(
         MEASURED_QUBIT,
