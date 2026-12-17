@@ -1,0 +1,55 @@
+# Copy this job into your workflow and replace the example paths.
+# Update this reviewed commit pin when adopting a later QShield release.
+name: QShield circuit release gate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  circuit-release-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned QShield build
+        run: python -m pip install "qshield[formal,provenance] @ git+https://github.com/katepallewarprathmesh-sketch/QShield.git@825acfd37fde96a9ae528780cb806234d2221726"
+      - name: Evaluate circuit change
+        id: gate
+        shell: bash
+        env:
+          QSHIELD_ORIGINAL: circuits/approved.qasm
+          # One LABEL=FILE per line, in exact transformation order.
+          QSHIELD_STAGES: |
+            transpile=build/transpiled.qasm
+          QSHIELD_REPORT: qshield-release-evidence.json
+        run: |
+          set +e
+          args=("$QSHIELD_ORIGINAL" --formal --output "$QSHIELD_REPORT")
+          while IFS= read -r stage; do
+            [[ -z "$stage" ]] || args+=(--stage "$stage")
+          done <<< "$QSHIELD_STAGES"
+          qshield provenance release-gate "${args[@]}"
+          result=$?
+          echo "gate_exit=$result" >> "$GITHUB_OUTPUT"
+          # Keep exit semantics until after evidence upload.
+          exit 0
+      - name: Upload reviewable evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qshield-release-evidence
+          path: qshield-release-evidence.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Enforce gate decision
+        if: always() && steps.gate.outputs.gate_exit != ''
+        env:
+          GATE_EXIT: ${{ steps.gate.outputs.gate_exit }}
+        run: exit "$GATE_EXIT"
