@@ -21,8 +21,8 @@
     },
     {
       "path": "index.html",
-      "sha256": "1e73dc3f54515ba8330422225af7e3ffba3fb49428c7155307caa08855e43be0",
-      "bytes": 17387
+      "sha256": "8bf37288fb6456fa34b629b628ce0b8a02d5fc395183f0ab03d17c12be3e001b",
+      "bytes": 17755
     },
     {
       "path": "security-architecture.html",
@@ -86,7 +86,7 @@
     },
     {
       "path": "vendor/qshield.whl",
-      "sha256": "eea90c7bb5ebab94903e959f63ba4a2a5b682da7805af8490a182a41d0c84f53",
+      "sha256": "c606f9032f62927b2b22ee7627f0867733db83748020b0ba2f42fea022d87768",
       "bytes": 407825
     },
     {
