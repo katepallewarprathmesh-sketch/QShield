@@ -148,10 +148,14 @@ def _monte_carlo_gof(
         exceed += int(np.count_nonzero(stats >= statistic - 1e-12))
     # Add-one estimate avoids a zero Monte Carlo p-value.
     estimate = (exceed + 1) / (replicates + 1)
-    z = 1.96
-    denom = 1 + z * z / (replicates + 1)
-    center = (estimate + z * z / (2 * (replicates + 1))) / denom
-    half = z * np.sqrt(estimate * (1 - estimate) / (replicates + 1) + z * z / (4 * (replicates + 1) ** 2)) / denom
+    # Each of two bit-order tests gets a 97.5% Wilson interval; Bonferroni
+    # yields at least 95% simultaneous coverage before scaling the selected
+    # candidate's endpoints by two for the adjusted p-value.
+    z = 2.241402727604947
+    empirical_rate = exceed / replicates
+    denom = 1 + z * z / replicates
+    center = (empirical_rate + z * z / (2 * replicates)) / denom
+    half = z * np.sqrt(empirical_rate * (1 - empirical_rate) / replicates + z * z / (4 * replicates**2)) / denom
     return statistic, estimate, (max(0.0, center - half), min(1.0, center + half)), float(np.mean(np.abs(obs / total - p)))
 
 
