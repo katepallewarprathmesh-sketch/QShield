@@ -61,6 +61,36 @@ def test_invalid_stage_and_tolerance_are_rejected(tmp_path):
         build_transform_report(source, [("pass", source)], tolerance=0)
 
 
+def test_release_gate_approves_only_equivalent_and_records_review_state(tmp_path):
+    source = _qasm(tmp_path / "source.qasm", "qreg q[1];\\nh q[0];\\nh q[0];\\n")
+    identity = _qasm(tmp_path / "identity.qasm", "qreg q[1];\\nid q[0];\\n")
+    output = tmp_path / "release-evidence.json"
+    result = runner.invoke(app, [
+        "provenance", "release-gate", str(source), "--stage", f"cancel-h={identity}",
+        "--output", str(output),
+    ])
+    assert result.exit_code == 0, result.output
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert report["release_gate"]["decision"] == "approved"
+    assert report["release_gate"]["review_status"] == "not_reviewed"
+    assert report["release_gate"]["evidence_level"] == "E3"
+    import jsonschema
+
+    schema_path = Path(__file__).parents[2] / "src/qshield/provenance/transform-report-v1.schema.json"
+    jsonschema.validate(report, json.loads(schema_path.read_text(encoding="utf-8")))
+
+
+def test_release_gate_requires_review_for_unknown_semantics(tmp_path):
+    source = _qasm(tmp_path / "source.qasm", "qreg q[1];\\nh q[0];\\n")
+    measured = _qasm(tmp_path / "measured.qasm", "qreg q[2];\\nh q[0];\\n")
+    result = runner.invoke(app, [
+        "provenance", "release-gate", str(source), "--stage", f"measurement={measured}",
+    ])
+    assert result.exit_code == 2, result.output
+    report = json.loads(result.output.split("Release gate:")[0])
+    assert report["release_gate"]["decision"] == "review_required"
+
+
 def test_cli_writes_json_and_returns_nonzero_for_inconclusive(tmp_path):
     source = _qasm(tmp_path / "source.qasm", "qreg q[2];\nh q[0];\n")
     measured = _qasm(

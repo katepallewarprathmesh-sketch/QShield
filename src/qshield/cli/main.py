@@ -611,6 +611,59 @@ def provenance_verify(
         console.print("[green]Source and canonical circuit digests match[/green]")
 
 
+@provenance_app.command("release-gate")
+def provenance_release_gate(
+    original: Path = typer.Argument(..., exists=True, dir_okay=False, help="Approved pre-transpilation OpenQASM circuit"),
+    stage: list[str] = typer.Option([], "--stage", help="Pass output as LABEL=FILE; repeat in pipeline order"),
+    output: Path | None = typer.Option(None, "--output", "-o", help="Write reviewable JSON evidence here"),
+    formal: bool = typer.Option(False, "--formal", help="Prefer ZX-calculus before bounded exact-unitary checks"),
+    tolerance: float = typer.Option(1e-6, "--tolerance", help="Frobenius tolerance for exact-unitary comparisons"),
+) -> None:
+    """Gate circuit releases: approve proven-equivalent changes; otherwise require review or block."""
+    import json
+
+    from qshield.provenance.transforms import TransformReportError, build_transform_report
+
+    stages: list[tuple[str, Path]] = []
+    for value in stage:
+        if "=" not in value:
+            console.print(f"[red]Invalid --stage {value!r}; expected LABEL=FILE[/red]")
+            raise typer.Exit(code=2)
+        label, file_text = value.split("=", 1)
+        if not label or not file_text:
+            console.print(f"[red]Invalid --stage {value!r}; expected LABEL=FILE[/red]")
+            raise typer.Exit(code=2)
+        stages.append((label, Path(file_text)))
+    try:
+        report = build_transform_report(original, stages, tolerance=tolerance, prefer_formal=formal)
+    except (OSError, TransformReportError) as exc:
+        console.print(f"[red]Release gate could not evaluate:[/red] {exc}")
+        raise typer.Exit(code=2) from exc
+
+    status = report["overall_status"]
+    decision = {"equivalent": "approved", "inconclusive": "review_required", "not_equivalent": "blocked"}[status]
+    report["release_gate"] = {
+        "decision": decision,
+        "policy": "approve only when every supplied transformation is established equivalent; inconclusive requires human review",
+        "review_status": "not_reviewed",
+        "evidence_level": "E3" if status == "equivalent" else "E1",
+        "limitations": [
+            "QShield compares supplied circuit files; it does not run or attest the transpiler/build pipeline.",
+            "A signature can authenticate this report's signer, not independently prove the reported computation or provider execution.",
+            "Human approval is not implied by an equivalent result; this is a technical gate decision only.",
+        ],
+    }
+    rendered = json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
+    if output is None:
+        typer.echo(rendered, nl=False)
+    else:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(rendered, encoding="utf-8")
+        console.print(f"Wrote release evidence: {output}")
+    console.print(f"Release gate: {decision.upper()}")
+    raise typer.Exit(code={"approved": 0, "blocked": 1, "review_required": 2}[decision])
+
+
 @provenance_app.command("transform-report")
 def provenance_transform_report(
     original: Path = typer.Argument(..., exists=True, dir_okay=False, help="Pre-transpilation OpenQASM circuit"),
@@ -1137,7 +1190,8 @@ def runtime_validate_results(
     counts_file: Path = typer.Argument(..., exists=True, dir_okay=False, help="JSON object mapping measured bitstrings to non-negative counts"),
     output_json: bool = typer.Option(False, "--json", help="Emit a machine-readable verdict"),
     max_qubits: int = typer.Option(12, "--max-qubits", min=1, max=12, help="Maximum qubits for exact ideal simulation (hard cap 12)"),
-    significance: float = typer.Option(0.01, "--significance", min=0.000001, max=0.5, help="Chi-square significance level"),
+    significance: float = typer.Option(0.01, "--significance", min=0.000001, max=0.5, help="Family-wise Monte Carlo significance level"),
+    replicates: int = typer.Option(9999, "--replicates", min=999, max=100000, help="Monte Carlo null samples; minimum 999"),
 ) -> None:
     """Compare supplied result counts to an exact ideal simulator distribution.
 
@@ -1156,7 +1210,10 @@ def runtime_validate_results(
         console.print(f"[red]Could not load circuit/counts input: {exc}[/red]")
         raise typer.Exit(code=2) from exc
 
-    verdict = validate_counts(ir, counts, max_qubits=max_qubits, significance=significance)
+    verdict = validate_counts(
+        ir, counts, max_qubits=max_qubits, significance=significance,
+        monte_carlo_replicates=replicates,
+    )
     payload = {
         "verdict": verdict.status,
         "shots": verdict.shots,

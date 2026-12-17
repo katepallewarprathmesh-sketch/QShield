@@ -118,12 +118,51 @@ def _match_bit_order(
     return best_order, best_chi, best_p
 
 
+def _monte_carlo_gof(
+    observed: dict[str, int],
+    probabilities: dict[str, float],
+    *,
+    replicates: int,
+    seed: int,
+) -> tuple[float, float, tuple[float, float], float]:
+    """Multinomial Pearson GOF with a simulation p-value and Wilson interval."""
+    keys = sorted(set(probabilities) | set(observed))
+    p = np.array([probabilities.get(key, 0.0) for key in keys], dtype=float)
+    obs = np.array([observed.get(key, 0) for key in keys], dtype=float)
+    total = int(obs.sum())
+    if total <= 0 or np.any(obs[p == 0] > 0):
+        return float("inf"), 0.0, (0.0, min(1.0, 1.96 / (replicates + 1))), float("inf")
+    support = p > 0
+    p = p[support]
+    p /= p.sum()
+    obs = obs[support]
+    expected = total * p
+    statistic = float(np.sum((obs - expected) ** 2 / expected))
+    rng = np.random.default_rng(seed)
+    exceed = 0
+    batch_size = 128
+    for start in range(0, replicates, batch_size):
+        batch = min(batch_size, replicates - start)
+        draws = rng.multinomial(total, p, size=batch)
+        stats = np.sum((draws - expected) ** 2 / expected, axis=1)
+        exceed += int(np.count_nonzero(stats >= statistic - 1e-12))
+    # Add-one estimate avoids a zero Monte Carlo p-value.
+    estimate = (exceed + 1) / (replicates + 1)
+    z = 1.96
+    denom = 1 + z * z / (replicates + 1)
+    center = (estimate + z * z / (2 * (replicates + 1))) / denom
+    half = z * np.sqrt(estimate * (1 - estimate) / (replicates + 1) + z * z / (4 * (replicates + 1) ** 2)) / denom
+    return statistic, estimate, (max(0.0, center - half), min(1.0, center + half)), float(np.mean(np.abs(obs / total - p)))
+
+
 def validate_counts(
     ir: CircuitIR,
     counts: dict[str, int],
     *,
     max_qubits: int = 12,
     significance: float = DEFAULT_SIGNIFICANCE,
+    monte_carlo_replicates: int = 9999,
+    seed: int = 0,
 ) -> ResultVerdict:
     """Compare an observed counts histogram with the ideal Born distribution."""
     total = sum(counts.values())
@@ -137,20 +176,28 @@ def validate_counts(
                    f"or non-unitary gate)",
             shots=total,
         )
+    if not 999 <= monte_carlo_replicates <= 100_000:
+        return ResultVerdict(status="unavailable", reason="Monte Carlo replicates must be between 999 and 100000", shots=total)
+    if not 0 < significance < 1:
+        return ResultVerdict(status="unavailable", reason="significance must be strictly between 0 and 1", shots=total)
+
     # Trying both bit orders and retaining the better p-value is a two-test
     # selection procedure. Bonferroni adjustment keeps the requested family-wise
-    # significance level valid despite that choice.
-    candidates: list[tuple[str, float, float]] = []
+    # significance level valid despite that choice. Monte Carlo calibration
+    # avoids the asymptotic chi-square approximation for sparse bins.
+    candidates: list[tuple[str, float, float, tuple[float, float], float]] = []
     for order, mapped in (("msb", counts), ("lsb", {key[::-1]: value for key, value in counts.items()})):
-        try:
-            statistic, raw_p = chi_squared_test(mapped, probs)
-        except ValueError:
+        if any(not key or any(bit not in "01" for bit in key) for key in mapped):
             continue
-        candidates.append((order, statistic, raw_p))
+        statistic, raw_p, interval, tv = _monte_carlo_gof(
+            mapped, probs, replicates=monte_carlo_replicates, seed=seed
+        )
+        candidates.append((order, statistic, raw_p, interval, tv))
     if not candidates:
         return ResultVerdict(status="unavailable", reason="counts keys are not bitstrings", shots=total)
-    order, chi2, raw_p = max(candidates, key=lambda candidate: candidate[2])
+    order, chi2, raw_p, p_interval, total_variation = max(candidates, key=lambda candidate: candidate[2])
     p = min(1.0, 2.0 * raw_p)
+    adjusted_interval = (min(1.0, 2.0 * p_interval[0]), min(1.0, 2.0 * p_interval[1]))
     ok = p >= significance
     return ResultVerdict(
         status="match" if ok else "mismatch",
@@ -165,7 +212,11 @@ def validate_counts(
             "significance": significance,
             "bins": len(probs),
             "raw_p_value": float(raw_p),
+            "adjusted_p_value_wilson_95_ci": [float(adjusted_interval[0]), float(adjusted_interval[1])],
+            "total_variation_distance": float(total_variation),
+            "monte_carlo_replicates": monte_carlo_replicates,
             "bit_order_tests": 2,
             "p_value_adjustment": "Bonferroni",
+            "test_method": "Monte Carlo multinomial Pearson goodness-of-fit; add-one p-value estimate",
         },
     )

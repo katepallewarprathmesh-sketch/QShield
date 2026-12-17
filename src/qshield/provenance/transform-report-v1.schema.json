@@ -36,7 +36,19 @@
         }
       }
     },
-    "limitations": {"type": "array", "items": {"type": "string"}}
+    "limitations": {"type": "array", "items": {"type": "string"}},
+    "release_gate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["decision", "policy", "review_status", "evidence_level", "limitations"],
+      "properties": {
+        "decision": {"enum": ["approved", "review_required", "blocked"]},
+        "policy": {"type": "string", "minLength": 1},
+        "review_status": {"const": "not_reviewed"},
+        "evidence_level": {"enum": ["E1", "E3"]},
+        "limitations": {"type": "array", "items": {"type": "string"}}
+      }
+    }
   },
   "$defs": {
     "identity": {
