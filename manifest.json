@@ -86,8 +86,8 @@
     },
     {
       "path": "vendor/qshield.whl",
-      "sha256": "0b56496e18ec2e7c844bf647601acaa200684b9fd50e23e0081a3f80274ffc0c",
-      "bytes": 404787
+      "sha256": "d136f4c7f6b19ed4e403c36104010a796bbe4e6791b369f22a506b0c0e5c7c9d",
+      "bytes": 406742
     },
     {
       "path": "workbench.html",
