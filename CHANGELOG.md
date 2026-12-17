@@ -3,6 +3,24 @@
 All notable changes to QSHIELD. Historical spec annotations live in
 `docs/spec/QSHIELD.md`; this file records released versions.
 
+## [1.9.0] — Evidence-scoped circuit release assurance
+
+### Added
+- `qshield provenance release-gate` evaluates ordered, caller-supplied circuit transformation stages with three-valued verification state: `verified`, `disproven`, or `inconclusive`. Policy decisions are approved, blocked, or review-required respectively; reports retain method/scope and default to `not_reviewed`.
+- Optional domain-separated Ed25519 or ML-DSA signatures for release-gate JSON evidence, plus `qshield provenance release-verify` for independent verification.
+- GitHub Actions release-gate starter workflow that uploads evidence before enforcing the result.
+- `qshield runtime validate-results` compares supplied counts with supported ideal simulator distributions using Monte Carlo multinomial goodness-of-fit, recorded seeds, effect size, and simulation uncertainty reporting.
+
+### Fixed
+- Reject unsupported mid-circuit measurement ordering and ambiguous overwritten classical measurement targets from result validation and transformation equivalence claims. Unsupported cases remain unavailable/inconclusive rather than receiving guessed equivalence.
+- Strict counts input validation, including duplicate JSON keys, boolean/non-integer/negative counts, invalid widths, and oversized totals.
+- Standards-compliant JSON for impossible-outcome results; impossible outcomes have an exact zero p-value under the stated ideal null, not a Monte Carlo estimate of zero.
+- Apply two-bit-order multiple-testing correction and calibrate sparse multinomial p-values against exact small-case enumeration.
+
+### Scope and validation disclosure
+- These checks assess local software artifacts, supplied circuit stages, and caller-provided result histograms. They do not prove provider execution, physical gate operations, hardware integrity, or provider attestation.
+- The release has internal full verification and GitHub CI, plus narrow exact-oracle statistical regression tests. Independent external technical reviews and a consuming-team pilot have **not** been completed; this release is not externally validated.
+
 ## [1.7.4] — Fail closed on undecided circuit comparisons
 
 ### Fixed

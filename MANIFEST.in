@@ -11,3 +11,13 @@ include frontend/package-lock.json
 include frontend/tsconfig*.json
 recursive-include frontend/src *.ts
 recursive-include src/qshield/fixtures *.qasm
+
+# Never ship local interpreter/test caches or generated build metadata.
+prune build
+prune dist
+prune out
+prune .pytest_cache
+prune .mypy_cache
+prune .ruff_cache
+prune __pycache__
+global-exclude *.py[cod]
