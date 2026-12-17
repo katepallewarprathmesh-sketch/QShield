@@ -137,18 +137,35 @@ def validate_counts(
                    f"or non-unitary gate)",
             shots=total,
         )
-    order, chi2, p = _match_bit_order(counts, probs)
-    if order is None:
+    # Trying both bit orders and retaining the better p-value is a two-test
+    # selection procedure. Bonferroni adjustment keeps the requested family-wise
+    # significance level valid despite that choice.
+    candidates: list[tuple[str, float, float]] = []
+    for order, mapped in (("msb", counts), ("lsb", {key[::-1]: value for key, value in counts.items()})):
+        try:
+            statistic, raw_p = chi_squared_test(mapped, probs)
+        except ValueError:
+            continue
+        candidates.append((order, statistic, raw_p))
+    if not candidates:
         return ResultVerdict(status="unavailable", reason="counts keys are not bitstrings", shots=total)
-    ok = (p is not None and p >= significance)
+    order, chi2, raw_p = max(candidates, key=lambda candidate: candidate[2])
+    p = min(1.0, 2.0 * raw_p)
+    ok = p >= significance
     return ResultVerdict(
         status="match" if ok else "mismatch",
-        chi2=float(chi2) if chi2 is not None else None,
-        p_value=float(p) if p is not None else None,
+        chi2=float(chi2),
+        p_value=float(p),
         reason="counts are statistically consistent with the ideal Born distribution" if ok
                else f"counts deviate from the ideal Born distribution (χ²={chi2:.2f}, p={p:.2e}); "
                     f"drift vs ideal is not an attack — see module docstring",
         shots=total,
         bit_order=order,
-        details={"significance": significance, "bins": len(probs)},
+        details={
+            "significance": significance,
+            "bins": len(probs),
+            "raw_p_value": float(raw_p),
+            "bit_order_tests": 2,
+            "p_value_adjustment": "Bonferroni",
+        },
     )

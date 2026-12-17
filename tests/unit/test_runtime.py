@@ -121,6 +121,8 @@ class TestValidation:
         verdict = validation.validate_counts(ir, counts)
         assert verdict.status == "match" and verdict.p_value > 0.01
         assert verdict.bit_order == "msb"
+        assert verdict.p_value == pytest.approx(min(1.0, 2 * verdict.details["raw_p_value"]))
+        assert verdict.details["p_value_adjustment"] == "Bonferroni"
 
     def test_bell_counts_mismatch_impossible_bins(self):
         ir = parse_qasm(BELL_MEAS)

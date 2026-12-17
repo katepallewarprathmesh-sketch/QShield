@@ -88,13 +88,18 @@ Without the `--no-passphrase` flag, step 1 asks you to choose a passphrase. Add 
 
 ## Run-time protection
 
-The runtime proxy sits between your code and a cloud quantum provider. It logs every call to a tamper-evident chain, so you can prove afterwards what was sent and when.
+The runtime proxy sits between your code and a cloud quantum provider. It logs calls in a hash-chained local audit log; this can reveal later edits when you retain an independent chain-head anchor, but does not authenticate the provider or prove physical execution.
 
 ```bash
 qshield runtime proxy --upstream https://provider.example/api \
   --audit-chain /var/log/qshield/audit.jsonl
 qshield runtime audit-verify /var/log/qshield/audit.jsonl
+
+# Compare results to an exact ideal-simulator prediction (up to 12 qubits)
+qshield runtime validate-results circuit.qasm counts.json --json
 ```
+
+`counts.json` is a JSON object such as `{\"00\": 502, \"11\": 498}`. Exit status: `0` statistically consistent, `1` statistically inconsistent, `2` unavailable/invalid. A mismatch may be normal device noise, drift, or mapping; it is not evidence of an attack. A match is not provider attestation or proof of execution. The current implementation tries both common bit orders and applies a Bonferroni correction to its p-value for that selection.
 
 ## Annealer models
 
