@@ -99,7 +99,7 @@ qshield runtime audit-verify /var/log/qshield/audit.jsonl
 qshield runtime validate-results circuit.qasm counts.json --json
 ```
 
-`counts.json` is a JSON object such as `{\"00\": 502, \"11\": 498}`. Exit status: `0` statistically consistent, `1` statistically inconsistent, `2` unavailable/invalid. A mismatch may be normal device noise, drift, or mapping; it is not evidence of an attack. A match is not provider attestation or proof of execution. The current implementation uses a Monte Carlo multinomial Pearson goodness-of-fit test (default 9,999 null samples), reports an approximate 95% Wilson interval for the simulation p-value and total-variation effect size, tries both common bit orders, and applies a Bonferroni correction for that selection. This quantifies sampling uncertainty but does not model device noise or turn statistical deviation into an attack finding.
+`counts.json` is a JSON object such as `{\"00\": 502, \"11\": 498}`. Exit status: `0` statistically consistent, `1` statistically inconsistent, `2` unavailable/invalid. A mismatch may be normal device noise, drift, or mapping; it is not evidence of an attack. A match is not provider attestation or proof of execution. The current implementation uses a Monte Carlo multinomial Pearson goodness-of-fit test (default 9,999 null samples), reports an approximate 95% Wilson interval for the simulation p-value, Monte Carlo seed, and total-variation effect size, tries both common bit orders, and applies a Bonferroni correction for that selection. The CLI uses a fresh random seed by default; pass `--seed N` to reproduce a run. This quantifies sampling uncertainty but does not model device noise or turn statistical deviation into an attack finding.
 
 ## Circuit release gate
 

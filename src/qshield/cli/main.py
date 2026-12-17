@@ -1233,6 +1233,7 @@ def runtime_validate_results(
     max_qubits: int = typer.Option(12, "--max-qubits", min=1, max=12, help="Maximum qubits for exact ideal simulation (hard cap 12)"),
     significance: float = typer.Option(0.01, "--significance", min=0.000001, max=0.5, help="Family-wise Monte Carlo significance level"),
     replicates: int = typer.Option(9999, "--replicates", min=999, max=100000, help="Monte Carlo null samples; minimum 999"),
+    seed: int | None = typer.Option(None, "--seed", min=0, max=2**64 - 1, help="Reproducibility seed; random by default"),
 ) -> None:
     """Compare supplied result counts to an exact ideal simulator distribution.
 
@@ -1253,7 +1254,7 @@ def runtime_validate_results(
 
     verdict = validate_counts(
         ir, counts, max_qubits=max_qubits, significance=significance,
-        monte_carlo_replicates=replicates,
+        monte_carlo_replicates=replicates, seed=seed,
     )
     payload = {
         "verdict": verdict.status,

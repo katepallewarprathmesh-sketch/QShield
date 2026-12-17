@@ -162,7 +162,7 @@ def validate_counts(
     max_qubits: int = 12,
     significance: float = DEFAULT_SIGNIFICANCE,
     monte_carlo_replicates: int = 9999,
-    seed: int = 0,
+    seed: int | None = 0,
 ) -> ResultVerdict:
     """Compare an observed counts histogram with the ideal Born distribution."""
     total = sum(counts.values())
@@ -181,16 +181,25 @@ def validate_counts(
     if not 0 < significance < 1:
         return ResultVerdict(status="unavailable", reason="significance must be strictly between 0 and 1", shots=total)
 
+    expected_width = len(next(iter(probs)))
+    if any(len(key) != expected_width or any(bit not in "01" for bit in key) for key in counts):
+        return ResultVerdict(status="unavailable", reason="counts keys must be bitstrings matching the measured classical width", shots=total)
+    # A fresh CLI seed limits p-value gaming against a known, fixed Monte Carlo
+    # reference. Library callers may supply a seed for reproducible experiments.
+    import secrets
+
+    actual_seed = secrets.randbits(64) if seed is None else seed
+    if type(actual_seed) is not int or not 0 <= actual_seed < 2**64:
+        return ResultVerdict(status="unavailable", reason="Monte Carlo seed must be an unsigned 64-bit integer", shots=total)
+
     # Trying both bit orders and retaining the better p-value is a two-test
     # selection procedure. Bonferroni adjustment keeps the requested family-wise
     # significance level valid despite that choice. Monte Carlo calibration
     # avoids the asymptotic chi-square approximation for sparse bins.
     candidates: list[tuple[str, float, float, tuple[float, float], float]] = []
     for order, mapped in (("msb", counts), ("lsb", {key[::-1]: value for key, value in counts.items()})):
-        if any(not key or any(bit not in "01" for bit in key) for key in mapped):
-            continue
         statistic, raw_p, interval, tv = _monte_carlo_gof(
-            mapped, probs, replicates=monte_carlo_replicates, seed=seed
+            mapped, probs, replicates=monte_carlo_replicates, seed=actual_seed
         )
         candidates.append((order, statistic, raw_p, interval, tv))
     if not candidates:
@@ -215,6 +224,7 @@ def validate_counts(
             "adjusted_p_value_wilson_95_ci": [float(adjusted_interval[0]), float(adjusted_interval[1])],
             "total_variation_distance": float(total_variation),
             "monte_carlo_replicates": monte_carlo_replicates,
+            "monte_carlo_seed": actual_seed,
             "bit_order_tests": 2,
             "p_value_adjustment": "Bonferroni",
             "test_method": "Monte Carlo multinomial Pearson goodness-of-fit; add-one p-value estimate",
