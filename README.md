@@ -37,6 +37,21 @@ Optional extras, only if you need them:
 
 Python 3.10 or later.
 
+### Support and verification scope (v1.9.0)
+
+| Input / environment | Availability | What has been exercised | Scope note |
+| --- | --- | --- | --- |
+| OpenQASM 2.0 | Built-in parser | 417-fixture benchmark corpus and round-trip tests | Fixture results are not field performance. Unsupported constructs fail or are surfaced as parser metadata; they are not silently certified. |
+| OpenQASM 3.0 | Built-in subset parser | Unit tests for supported constructs and unsupported-construct handling | Not a full OpenQASM 3 implementation. |
+| Qiskit `QuantumCircuit` | `qshield[qiskit]` | CI matrix requests Python 3.10–3.13 and Qiskit `>=1.4,<2` / `>=2,<3` (resolved versions per run) | Claims are limited to importer/IR paths exercised by tests. |
+| Cirq `Circuit` | `qshield[cirq]` | Optional-framework integration tests in the main CI matrix | CI uses resolved dependency versions; no separate version range is promised here. |
+| PennyLane tape | `qshield[pennylane]` | Optional-framework integration tests in the main CI matrix | CI uses resolved dependency versions; no separate version range is promised here. |
+| Amazon Braket `Circuit` | `qshield[braket]` | Focused importer CI job on Python 3.12; SDK constrained to `>=1.80,<2` | Local parsing only; provider task metadata is not authenticated execution attestation. |
+| pytket `Circuit` | `qshield[pytket]` | Adapter unit tests use API-shaped fakes; real-package test runs only when pytket is installed | No dedicated real-pytket CI job in v1.9.0; this adapter is less exercised. |
+| Operating system | Python package | Project CI runs on Ubuntu | Windows and macOS are not separately covered by the published CI matrix. |
+
+An unmapped operation or unsupported construct must not be interpreted as a verified equivalent circuit. The release gate records its method and may return an inconclusive decision. QShield does not establish which artifact a provider executed or attest quantum hardware integrity.
+
 ## Try it
 
 ```bash
