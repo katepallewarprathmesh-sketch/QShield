@@ -27,6 +27,17 @@ says nothing about circuits outside the corpus.
 A circuit counts as **malicious** only if it carries a published expected threat
 label. Labels are part of the corpus, not assigned after seeing results.
 
+### Baseline-dependent coverage
+
+The v1 scorer runs the static pipeline without signed readout-baseline inputs.
+T2.3 measurement/readout-difference checks require an approved reference and
+are therefore not evaluated by this no-baseline corpus run. A reported T2.3
+recall of `0/20` is the measured result for the static-only configuration; it
+is not a result for the separate signed-baseline workflow. Do not infer from
+this figure that the baseline workflow detected or missed those cases. Evaluate
+that workflow with separately versioned approved references and paired
+unchanged/changed circuits.
+
 ### Attack families
 
 | Family | Description | Circuits |

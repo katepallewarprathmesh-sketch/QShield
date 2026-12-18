@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import ast
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -243,6 +244,31 @@ def check_site_metrics_match_results() -> None:
         problems.append(f"page does not show current {', '.join(missing)}")
     if stale:
         problems.append(f"page still shows superseded values {stale}")
+
+    # Family metrics carry materially different coverage information from the
+    # aggregate rates. Keep every displayed row mechanically tied to the result.
+    row_pattern = re.compile(
+        r'<tr><td>(T\d+\.\d+)</td><td class="num">(\d+) / (\d+)</td>'
+        r'<td class="num">([0-9.]+)</td>'
+    )
+    observed = {
+        family: (int(detected), int(total), float(recall))
+        for family, detected, total, recall in row_pattern.findall(html)
+    }
+    expected = {
+        family: (int(row["detected"]), int(row["circuits"]), float(row["recall"]))
+        for family, row in metrics.get("by_family", {}).items()
+    }
+    if observed != expected:
+        problems.append(f"family rows do not match published results: observed={observed}, expected={expected}")
+    t23 = expected.get("T2.3")
+    if t23 is not None and t23[0] == 0:
+        baseline_note = "not an evaluation of the signed-baseline workflow"
+        if baseline_note not in html:
+            problems.append("zero T2.3 recall needs an explicit signed-baseline scope note")
+        protocol = (ROOT / "benchmarks" / "benchmark-v1.md").read_text(encoding="utf-8")
+        if "not a result for the separate signed-baseline workflow" not in protocol:
+            problems.append("benchmark protocol must scope no-baseline T2.3 results")
     if problems:
         raise Violation("benchmark page is out of date: " + "; ".join(problems))
 

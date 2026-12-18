@@ -72,12 +72,13 @@
       <thead><tr><th>Family</th><th class="num">Detected</th><th class="num">Recall</th><th>Description</th></tr></thead>
       <tbody>
         <tr><td>T1.1</td><td class="num">65 / 65</td><td class="num">1.0000</td><td>Gate-level tampering</td></tr>
-        <tr><td>T1.3</td><td class="num">51 / 52</td><td class="num">0.9808</td><td>Concealed identity structure</td></tr>
-        <tr><td>T2.1</td><td class="num">16 / 34</td><td class="num">0.4706</td><td>Ancilla information leakage</td></tr>
+        <tr><td>T1.3</td><td class="num">0 / 52</td><td class="num">0.0000</td><td>Concealed identity structure</td></tr>
+        <tr><td>T2.1</td><td class="num">15 / 34</td><td class="num">0.4412</td><td>Ancilla information leakage</td></tr>
         <tr><td>T2.2</td><td class="num">44 / 44</td><td class="num">1.0000</td><td>Encoded payloads</td></tr>
-        <tr><td>T2.3</td><td class="num">20 / 20</td><td class="num">1.0000</td><td>Measurement manipulation</td></tr>
+        <tr><td>T2.3</td><td class="num">0 / 20</td><td class="num">0.0000</td><td>Measurement manipulation</td></tr>
       </tbody>
     </table>
+    <p class="meta">This family table scores the static scan without signed baseline inputs. T2.3 readout-difference checks require an approved reference, so 0/20 here is not an evaluation of the signed-baseline workflow; that workflow must be assessed separately with approved baselines.</p>
   </div>
 
   <h2>Leaderboard</h2>
