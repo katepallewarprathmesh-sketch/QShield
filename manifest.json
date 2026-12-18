@@ -11,8 +11,8 @@
     },
     {
       "path": "benchmark.html",
-      "sha256": "a6da84a77c48408dd9ecb66d4d1d4f1aa42bc6b656f17031b8e7ea10851d39ca",
-      "bytes": 6906
+      "sha256": "1a4f60e42630a23359efc123e6548170dcedfe313d72e18de3c07e676c6c01a5",
+      "bytes": 7197
     },
     {
       "path": "bootstrap.8c3cb52d4e55.js",
@@ -86,8 +86,8 @@
     },
     {
       "path": "vendor/qshield.whl",
-      "sha256": "2738c92cb71a78531e86a7c36b660d8dcbccd9203aa8e44453764b64ff0ec9e0",
-      "bytes": 407825
+      "sha256": "b1630c7fba81d9176eae8d14bad217e6a474ef4b7503bbb29f1d562f209f8186",
+      "bytes": 409032
     },
     {
       "path": "workbench.html",
