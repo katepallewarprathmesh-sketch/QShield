@@ -107,9 +107,23 @@ def load_and_score(manifest_path: Path, threshold: str = DEFAULT_THRESHOLD) -> d
             raise ValueError(f"holdout leakage: {rel} exactly matches a bundled benchmark circuit")
         seen_hashes.add(digest)
         source = resolved.read_text(encoding="utf-8")
+        group_id = case.get("group_id")
+        metadata = case.get("metadata", {})
+        if group_id is not None and (not isinstance(group_id, str) or not group_id):
+            raise ValueError(f"{label}.group_id must be a non-empty string when supplied")
+        if not isinstance(metadata, dict):
+            raise TypeError(f"{label}.metadata must be an object")
         outcome = score_circuit(resolved.stem, source, split, expected, threshold)
         outcomes.append(outcome)
-        inventory.append({"file": rel, "sha256": digest, "split": split, "expected_threat": expected})
+        inventory.append({
+            "file": rel,
+            "sha256": digest,
+            "split": split,
+            "expected_threat": expected,
+            "group_id": group_id,
+            "metadata": metadata,
+            "source_sha256": case.get("source_sha256"),
+        })
 
     counts = {split: sum(1 for item in inventory if item["split"] == split) for split in sorted(_ALLOWED_SPLITS)}
     if counts["clean"] == 0 or counts["malicious"] == 0:
@@ -123,6 +137,11 @@ def load_and_score(manifest_path: Path, threshold: str = DEFAULT_THRESHOLD) -> d
         "threshold": threshold,
         "provenance_declared_not_independently_verified": {key: manifest[key] for key in _REQUIRED_PROVENANCE},
         "dataset_counts": counts,
+        "group_counts": {
+            split: len({item["group_id"] for item in inventory if item["split"] == split and item["group_id"]})
+            for split in sorted(_ALLOWED_SPLITS)
+        },
+        "import_metadata": manifest.get("import_metadata"),
         "dataset_sha256": hashlib.sha256(
             "".join(f"{row['split']}/{row['file']}:{row['sha256']}\n" for row in sorted(inventory, key=lambda x: x["file"])).encode()
         ).hexdigest(),
@@ -136,15 +155,19 @@ def load_and_score(manifest_path: Path, threshold: str = DEFAULT_THRESHOLD) -> d
                 "findings": item.findings,
                 "threat_types": item.threat_types,
                 "label_matched": item.label_matched,
+                "group_id": metadata["group_id"],
+                "metadata": metadata["metadata"],
+                "source_sha256": metadata["source_sha256"],
             }
-            for item in outcomes
+            for item, metadata in zip(outcomes, inventory, strict=True)
         ],
         "inventory": inventory,
         "limitations": [
             "Provenance and labeling declarations are supplied by the dataset author, not authenticated by this tool.",
             "Exact-byte overlap with the bundled corpus is rejected; semantic/near-duplicate leakage is not detected.",
+            "Variants sharing a group_id are correlated; file-level rates are descriptive and must not be treated as independent-trial estimates.",
             "A holdout score is not a production error rate or independent validation unless the dataset was independently sourced and labels were blinded.",
-            "No result exists until an actual separately sourced dataset is supplied and reviewed.",
+            "No result should be interpreted beyond its declared dataset, transformations, and limitations.",
         ],
     }
 

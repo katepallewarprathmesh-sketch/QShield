@@ -115,6 +115,21 @@ The bundled fixture corpus is not a holdout set. To score a genuinely separately
 
 These checks do not authenticate provenance or labeling, detect semantic/near-duplicate leakage, or establish that the sample represents deployment conditions. Review data rights before use, independently review labels, and avoid tuning against the holdout. Do not publish a holdout score until a real external dataset is supplied and its provenance is reviewed; any resulting score is descriptive for that dataset, not field accuracy or provider-execution attestation.
 
+### External paired benchmark: QML Trojan VQC gate insertions
+
+We evaluated a separately authored, MIT-licensed dataset at pinned upstream revision `33b3f67743f4760031e0ccc71e1692a55bb070fc`. It supplies 108 golden QASM 3 VQCs and 1,620 single-gate injected variants, grouped by golden model. The importer binds each runtime feature input to a deterministic representative value (`0.137 × (index + 1)`), converts the reviewed QASM 3 subset to QASM 2 for static scanning, verifies source inventory hashes, and excludes 57 exact duplicate converted variants. This is a structural test of QShield's signed-baseline T2.3 behavior, not an evaluation of VQC predictions across the input domain.
+
+Reproduce from a source checkout with the upstream archive extracted and its `LICENSE` retained:
+
+```bash
+python benchmarks/import_qml_trojan.py /path/to/qml-trojan-benchmark/results/full /tmp/qml-holdout
+python -m pip install -e '.[provenance]'
+python benchmarks/evaluate_qml_baseline.py /tmp/qml-holdout/manifest.json \\
+  --output benchmarks/results/qml-baseline-behavior-v1.json
+```
+
+In this run, all **108/108 golden controls passed**. Of 1,563 unique infected variants, **132 yielded a definite readout-differential finding; 1,431 were indeterminate; none passed**. At least one definite finding appeared in 69 of the 108 golden groups; every group also had at least one indeterminate variant. Indeterminate is not a pass. These are deterministic behavior counts from one synthetic single-gate-insertion dataset; variants within groups are correlated, the feature binding is one fixed point, and the results are not field accuracy, independent validation, proof of malicious intent, or provider-execution attestation. Source and converted circuit files are not bundled; the result JSON records per-case hashes and the pinned source revision.
+
 ## Workbench
 
 `qshield ui` opens a local web page. Pick a circuit file, click **Scan**, read the results. Nothing is uploaded.

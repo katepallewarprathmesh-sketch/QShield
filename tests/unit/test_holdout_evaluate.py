@@ -55,7 +55,7 @@ def test_holdout_report_declares_provenance_as_unverified(tmp_path: Path) -> Non
     assert report["provenance_declared_not_independently_verified"]["source"] == PROVENANCE["source"]
     assert report["dataset_counts"] == {"clean": 1, "malicious": 1}
     assert len(report["dataset_sha256"]) == 64
-    assert "not a production error rate" in report["limitations"][2]
+    assert any("not a production error rate" in item for item in report["limitations"])
 
 
 def test_holdout_rejects_missing_provenance_and_path_traversal(tmp_path: Path) -> None:

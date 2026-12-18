@@ -230,3 +230,32 @@ jobs:
           print("signed-baseline behavior suite OK (8 deterministic cases; not an accuracy estimate)")
           PY
 
+  qml-baseline-holdout:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Install QShield and signing support
+        run: python -m pip install -e '.[provenance]'
+      - name: Fetch the pinned MIT-licensed external dataset
+        run: |
+          archive="$RUNNER_TEMP/qml-trojan-benchmark.tar.gz"
+          curl --fail --location --retry 2 \
+            https://codeload.github.com/DanielRamon10/qml-trojan-benchmark/tar.gz/33b3f67743f4760031e0ccc71e1692a55bb070fc \
+            --output "$archive"
+          echo 'a2b183766f082790b5b400409b44e591e04110bec33f18df1f868d5830f41f76  '"$archive" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/qml-source"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/qml-source" --strip-components=1
+          test -f "$RUNNER_TEMP/qml-source/LICENSE"
+      - name: Import paired circuits and reproduce signed-baseline behavior results
+        run: |
+          python benchmarks/import_qml_trojan.py \
+            "$RUNNER_TEMP/qml-source/results/full" "$RUNNER_TEMP/qml-holdout"
+          python benchmarks/evaluate_qml_baseline.py \
+            "$RUNNER_TEMP/qml-holdout/manifest.json" \
+            --output "$RUNNER_TEMP/qml-baseline-behavior-v1.json"
+          cmp benchmarks/results/qml-baseline-behavior-v1.json \
+            "$RUNNER_TEMP/qml-baseline-behavior-v1.json"
+
