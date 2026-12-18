@@ -109,6 +109,12 @@ This workflow checks the QShield-visible circuit/readout against your approved a
 
 From a source checkout, install signing support with `python -m pip install -e '.[provenance]'`, then run `python benchmarks/baseline_benchmark.py --check`. This deterministic eight-case suite covers unchanged and formatting-only controls, readout changes, missing/substituted approval, and one identity-pair rewrite. That rewrite is exactly unitary-equivalent on the small test circuit but currently yields **inconclusive** from the readout-only differential; the suite records this as a limit, not a false pass or attack detection. These are behavior checks, not accuracy or field-performance estimates.
 
+### Separate holdout evaluation
+
+The bundled fixture corpus is not a holdout set. To score a genuinely separately sourced dataset, use `python benchmarks/holdout_evaluate.py /path/to/dataset/manifest.json --threshold medium --output holdout-results.json`. The manifest must declare `dataset_id`, `dataset_version`, `source`, `collection_method`, `collection_date`, `labeling_method`, `labeler`, `split_policy`, `license_or_terms`, and a `cases` array. Each case needs a relative `.qasm` `file`, its `sha256`, a `split` (`clean` or `malicious`), and `expected_threat` (null for clean; a supported threat family for malicious). The evaluator rejects path traversal, digest mismatch, duplicates, exact-byte overlap with bundled fixtures, invalid labels, and datasets missing either class.
+
+These checks do not authenticate provenance or labeling, detect semantic/near-duplicate leakage, or establish that the sample represents deployment conditions. Review data rights before use, independently review labels, and avoid tuning against the holdout. Do not publish a holdout score until a real external dataset is supplied and its provenance is reviewed; any resulting score is descriptive for that dataset, not field accuracy or provider-execution attestation.
+
 ## Workbench
 
 `qshield ui` opens a local web page. Pick a circuit file, click **Scan**, read the results. Nothing is uploaded.
