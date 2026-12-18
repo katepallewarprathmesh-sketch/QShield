@@ -1,0 +1,41 @@
+{
+  "converted_manifest_sha256": "f2276372fdceff0b2fc6209c8d6317c7413ae67a9bb4b1c28dff72dc1e2ff3f2",
+  "converted_unique": {
+    "clean": 108,
+    "malicious": 1563
+  },
+  "dataset_commit": "33b3f67743f4760031e0ccc71e1692a55bb070fc",
+  "dataset_id": "qml-trojan-benchmark-single-gate",
+  "exact_duplicates_excluded": 57,
+  "maximum_absolute_measurement_probability_difference": 0.0,
+  "qshield_git_commit": "e3bf814966603bf8dc41221c9bcf0b954ecf88b5",
+  "qshield_version": "1.9.0",
+  "semantic_oracle": {
+    "comparison": "full measured-outcome probability vectors; absolute tolerance 1e-12",
+    "feature_binding": "input float at index i -> 0.137 * (i + 1)",
+    "implementation": "benchmarks/qml_semantics_oracle.py; independent of QShield parser/evaluator",
+    "limitations": [
+      "Specialized to this dataset's two-qubit circuits and reviewed gate subset.",
+      "Checks measured distributions at one deterministic feature vector, not all input values or full unitary equivalence.",
+      "Does not run QShield detector or holdout performance evaluation."
+    ],
+    "supported_gates": [
+      "h",
+      "p",
+      "ry",
+      "cx",
+      "x",
+      "y",
+      "z",
+      "t"
+    ]
+  },
+  "source_circuits_semantically_checked": 1728,
+  "source_inventory": {
+    "golden": 108,
+    "infected": 1620
+  },
+  "source_inventory_sha256": "394307fad37a1dad2d2ca20818452667fd76c1babd0f58b4137a935187ba86ac",
+  "spec_version": "qshield-qml-import-compatibility-v1",
+  "upstream_archive_sha256": "a2b183766f082790b5b400409b44e591e04110bec33f18df1f868d5830f41f76"
+}
