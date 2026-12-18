@@ -105,6 +105,10 @@ Copy [`ci-templates/github-actions/qshield-signed-baseline-gate.yml`](ci-templat
 
 This workflow checks the QShield-visible circuit/readout against your approved artifact. It does not run or attest your transpiler, prove provider-side execution, or establish hardware integrity. The example checks out the reference circuit in CI; do not commit confidential circuits or baselines to a public repository. Use a private repository and review artifact/log retention for sensitive workloads.
 
+### Reproduce baseline behavior boundaries
+
+From a source checkout, install signing support with `python -m pip install -e '.[provenance]'`, then run `python benchmarks/baseline_benchmark.py --check`. This deterministic eight-case suite covers unchanged and formatting-only controls, readout changes, missing/substituted approval, and one identity-pair rewrite. That rewrite is exactly unitary-equivalent on the small test circuit but currently yields **inconclusive** from the readout-only differential; the suite records this as a limit, not a false pass or attack detection. These are behavior checks, not accuracy or field-performance estimates.
+
 ## Workbench
 
 `qshield ui` opens a local web page. Pick a circuit file, click **Scan**, read the results. Nothing is uploaded.

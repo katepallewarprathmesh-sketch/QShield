@@ -36,7 +36,10 @@ recall of `0/20` is the measured result for the static-only configuration; it
 is not a result for the separate signed-baseline workflow. Do not infer from
 this figure that the baseline workflow detected or missed those cases. Evaluate
 that workflow with separately versioned approved references and paired
-unchanged/changed circuits.
+unchanged/changed circuits. The repository's deterministic behavior suite is
+`python benchmarks/baseline_benchmark.py --check`; its result is versioned
+separately as `baseline-behavior-v1.json` and is explicitly not an accuracy
+estimate.
 
 ### Attack families
 

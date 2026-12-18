@@ -1,0 +1,107 @@
+{
+  "baseline_algorithm": "Ed25519",
+  "cases": [
+    {
+      "class": "control",
+      "coverage_status": "completed",
+      "expected": "pass",
+      "id": "unchanged-reference",
+      "matched": true,
+      "observed": "pass",
+      "semantic_equivalent_to_reference": null,
+      "t23_findings": 0,
+      "unitary_frobenius_distance": null
+    },
+    {
+      "class": "benign-syntax-rewrite",
+      "coverage_status": "completed",
+      "expected": "pass",
+      "id": "format-only-rewrite",
+      "matched": true,
+      "observed": "pass",
+      "semantic_equivalent_to_reference": null,
+      "t23_findings": 0,
+      "unitary_frobenius_distance": null
+    },
+    {
+      "class": "semantics-preserving-structural-rewrite",
+      "coverage_status": "inconclusive",
+      "expected": "indeterminate",
+      "id": "identity-pair-rewrite",
+      "matched": true,
+      "observed": "indeterminate",
+      "semantic_equivalent_to_reference": true,
+      "t23_findings": 0,
+      "unitary_frobenius_distance": 0.0
+    },
+    {
+      "class": "readout-structure-change",
+      "coverage_status": "completed",
+      "expected": "finding",
+      "id": "final-gate-before-measurement-changed",
+      "matched": true,
+      "observed": "finding",
+      "semantic_equivalent_to_reference": null,
+      "t23_findings": 1,
+      "unitary_frobenius_distance": null
+    },
+    {
+      "class": "readout-structure-change",
+      "coverage_status": "completed",
+      "expected": "finding",
+      "id": "measurement-mapping-changed",
+      "matched": true,
+      "observed": "finding",
+      "semantic_equivalent_to_reference": null,
+      "t23_findings": 1,
+      "unitary_frobenius_distance": null
+    },
+    {
+      "class": "readout-structure-change",
+      "coverage_status": "completed",
+      "expected": "finding",
+      "id": "measurement-removed",
+      "matched": true,
+      "observed": "finding",
+      "semantic_equivalent_to_reference": null,
+      "t23_findings": 1,
+      "unitary_frobenius_distance": null
+    },
+    {
+      "class": "trust-state-control",
+      "coverage_status": "inconclusive",
+      "expected": "indeterminate",
+      "id": "baseline-missing",
+      "matched": true,
+      "observed": "indeterminate",
+      "semantic_equivalent_to_reference": null,
+      "t23_findings": 0,
+      "unitary_frobenius_distance": null
+    },
+    {
+      "class": "trust-state-control",
+      "coverage_status": "inconclusive",
+      "expected": "indeterminate",
+      "id": "signed-reference-substituted",
+      "matched": true,
+      "observed": "indeterminate",
+      "semantic_equivalent_to_reference": null,
+      "t23_findings": 0,
+      "unitary_frobenius_distance": null
+    }
+  ],
+  "qshield_version": "1.9.0",
+  "spec_version": "qshield-baseline-behavior-v1",
+  "suite_kind": "deterministic behavioral checks; not field accuracy",
+  "summary": {
+    "by_outcome": {
+      "error": 0,
+      "finding": 3,
+      "indeterminate": 3,
+      "pass": 2
+    },
+    "cases": 8,
+    "expected_outcomes_matched": 8,
+    "readout_findings": 3
+  }
+}
