@@ -1,0 +1,66 @@
+# Copy this job into your workflow and replace the example paths and workload.
+# Create and sign qshield-baselines/ghz-demo.json offline; commit only the
+# signed baseline, its approved reference circuit, and trusted public key.
+# Never put a signing private key in this workflow.
+name: QShield signed circuit baseline gate
+
+on:
+  pull_request:
+    paths:
+      - "circuits/**"
+      - "qshield-baselines/**"
+      - ".github/workflows/qshield-signed-baseline-gate.yml"
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  signed-baseline-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned QShield release
+        run: python -m pip install "qshield[provenance]==1.9.0"
+
+      - name: Verify signed approval and approved reference
+        run: >-
+          qshield baseline verify qshield-baselines/ghz-demo.json
+          --public-key qshield-baselines/trusted.pub
+          --circuit circuits/approved.qasm
+
+      - name: Compare candidate to signed readout baseline
+        id: gate
+        shell: bash
+        run: |
+          set +e
+          qshield baseline scan circuits/candidate.qasm \
+            --baseline qshield-baselines/ghz-demo.json \
+            --circuit circuits/approved.qasm \
+            --public-key qshield-baselines/trusted.pub \
+            --workload ghz-demo \
+            --fail-on medium 2>&1 | tee qshield-baseline-report.txt
+          result=${PIPESTATUS[0]}
+          echo "gate_exit=$result" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Upload baseline review log
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: qshield-baseline-review
+          path: qshield-baseline-report.txt
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Enforce baseline decision
+        if: always() && steps.gate.outputs.gate_exit != ''
+        env:
+          GATE_EXIT: ${{ steps.gate.outputs.gate_exit }}
+        run: exit "$GATE_EXIT"

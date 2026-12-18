@@ -82,6 +82,14 @@ qshield baseline scan new.qasm -b bl.json -c approved.qasm \
 
 Without the `--no-passphrase` flag, step 1 asks you to choose a passphrase. Add `--no-passphrase` for scripts and CI.
 
+### Put the signed baseline check in CI
+
+For a readout-change gate, create and sign the baseline offline, then give CI only the signed JSON, the approved reference circuit, and the trusted public key. Keep the signing private key outside the repository and CI. The starter workflow verifies that the signature and reference still match before it scans the candidate; it uploads the review log even when the gate rejects a change.
+
+Copy [`ci-templates/github-actions/qshield-signed-baseline-gate.yml`](ci-templates/github-actions/qshield-signed-baseline-gate.yml) into `.github/workflows/` and replace the example circuit paths, workload ID, and baseline file with your own. The template pins its GitHub Actions by commit SHA and QShield to `1.9.0`; review pins before upgrading. The candidate is compared with the approved readout, so a detected difference means “changed from this signed reference,” not “malicious.” Missing or unverifiable approval is not a pass.
+
+This workflow checks the QShield-visible circuit/readout against your approved artifact. It does not run or attest your transpiler, prove provider-side execution, or establish hardware integrity. The example checks out the reference circuit in CI; do not commit confidential circuits or baselines to a public repository. Use a private repository and review artifact/log retention for sensitive workloads.
+
 ## Workbench
 
 `qshield ui` opens a local web page. Pick a circuit file, click **Scan**, read the results. Nothing is uploaded.
