@@ -17,7 +17,7 @@ iniconfig==2.3.1
 librt==0.17.0
 markdown-it-py==4.3.0
 mdurl==0.1.2
-mypy==2.4.1
+mypy==2.5.0
 mypy_extensions==1.2.0
 numpy==2.5.4
 packaging==26.3
@@ -28,7 +28,7 @@ pydantic_core==2.50.5
 pytest-cov==7.1.0
 pytest==9.2.0
 rich==15.0.0
-ruff==0.17.6
+ruff==0.17.8
 scipy==1.18.1
 shellingham==1.5.4
 sortedcontainers==2.4.0
