@@ -333,7 +333,7 @@ async function aiStatus() {
     const d = await api('/api/ai/status');
     staticAiPage = !!d.static_page;
     if (d.configured) {
-      el.innerHTML = '<span class="pill robust">AI ready</span> <span class="muted">Sarvam AI is configured on this Workbench server. Triage, translation, and voice actions run live.</span>';
+      el.innerHTML = '<span class="pill robust">AI configured</span> <span class="muted">Sarvam AI key and SDK are present on this Workbench server. Verify provider access before relying on cloud actions.</span> <button class="btn secondary" data-action="ai-check">Test connection</button><span id="ai-check-result" class="muted"></span>';
     } else if (d.key_present === false) {
       el.innerHTML = '<span class="pill fragile">AI key missing</span> <span class="muted">'
         + esc(d.reason || 'SARVAM_API_KEY is not set on the Workbench server.')
@@ -348,6 +348,16 @@ async function aiStatus() {
     }
   } catch (e) {
     el.innerHTML = '<span class="pill fragile">AI status unavailable</span> <span class="muted">The Workbench server did not answer the status check.</span>';
+  }
+}
+async function testAiConnection() {
+  const result = $('#ai-check-result');
+  if (result) result.textContent = ' contacting provider…';
+  try {
+    const d = await apiPost('/api/ai/check', {});
+    if (result) result.textContent = d.ok ? ` connected (${d.model})` : ' provider check did not complete';
+  } catch (e) {
+    if (result) result.innerHTML = ' <span class="err">' + esc(e.message) + '</span>';
   }
 }
 async function loadAiExample() {
@@ -465,6 +475,7 @@ const UI_ACTIONS = {
   robustness: runRobustness,
   'policy-eval': runPolicyEval,
   'ai-triage': runAiTriage,
+  'ai-check': testAiConnection,
   'load-ai-example': loadAiExample,
   speak: runTts,
   'record-start': toggleRecord,

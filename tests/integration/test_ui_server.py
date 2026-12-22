@@ -202,6 +202,15 @@ def test_scan_accepts_user_supplied_qasm3(server):
     assert data["stats"] == {"qubits": 3, "gates": 2, "depth": 2}
 
 
+def test_ai_check_endpoint_runs_on_explicit_request(server, monkeypatch):
+    import qshield.ai as qai
+
+    monkeypatch.setattr(qai, "test_connection", lambda: {"ok": True, "model": "test-model"})
+    code, body = _post_raw(server + "/api/ai/check", b"{}")
+    assert code == 200
+    assert json.loads(body) == {"ok": True, "model": "test-model"}
+
+
 def test_ai_triage_provider_errors_are_helpful_without_leaking_upstream_body(server, monkeypatch):
     import qshield.ai as qai
 

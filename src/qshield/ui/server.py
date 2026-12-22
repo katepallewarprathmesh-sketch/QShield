@@ -291,7 +291,11 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         try:
             body = self._read_json()
-            if path == "/api/scan":
+            if path == "/api/ai/check":
+                from qshield import ai as qai
+
+                self._json(200, qai.test_connection())
+            elif path == "/api/scan":
                 qasm = str(body.get("qasm", "")).strip()
                 if not qasm:
                     raise PolicyError("provide 'qasm' source text")

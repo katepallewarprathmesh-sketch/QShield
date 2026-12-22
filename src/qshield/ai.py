@@ -156,6 +156,18 @@ def disclaimer() -> str:
     return _DISCLAIMER
 
 
+def test_connection() -> dict[str, Any]:
+    """Verify the configured credential and chat model with a minimal request."""
+    response = _client().chat.completions(
+        model=CHAT_MODEL,
+        messages=[{"role": "user", "content": "Reply with OK."}],
+    )
+    content = response.choices[0].message.content if response.choices else None
+    if not content:
+        raise SarvamUnavailable("The AI provider returned an empty response")
+    return {"ok": True, "model": CHAT_MODEL}
+
+
 def triage(payload: dict) -> str:
     client = _client()
     system = (

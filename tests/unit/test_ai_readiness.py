@@ -30,6 +30,34 @@ def test_readiness_distinguishes_missing_key_from_missing_sdk(monkeypatch) -> No
     assert "sarvamai" in missing_sdk["reason"]
 
 
+def test_test_connection_uses_chat_model_and_returns_no_response_text(monkeypatch) -> None:
+    class FakeMessage:
+        content = "secret-like model response"
+
+    class FakeChoice:
+        message = FakeMessage()
+
+    class FakeResponse:
+        choices = (FakeChoice(),)
+
+    class FakeCompletions:
+        def __call__(self, *, model, messages):
+            assert model == ai.CHAT_MODEL
+            assert messages[0]["content"] == "Reply with OK."
+            return FakeResponse()
+
+    class FakeChat:
+        completions = FakeCompletions()
+
+    class FakeClient:
+        chat = FakeChat()
+
+    monkeypatch.setattr(ai, "_client", lambda: FakeClient())
+    result = ai.test_connection()
+    assert result == {"ok": True, "model": ai.CHAT_MODEL}
+    assert "secret-like" not in repr(result)
+
+
 def test_configured_requires_the_sdk_not_just_the_key(monkeypatch) -> None:
     """A key alone is not enough: the run path imports sarvamai and would fail."""
     monkeypatch.setattr(ai, "_has_key", lambda: True)
