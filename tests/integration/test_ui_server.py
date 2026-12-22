@@ -202,6 +202,26 @@ def test_scan_accepts_user_supplied_qasm3(server):
     assert data["stats"] == {"qubits": 3, "gates": 2, "depth": 2}
 
 
+def test_ai_triage_provider_errors_are_helpful_without_leaking_upstream_body(server, monkeypatch):
+    import qshield.ai as qai
+
+    class APIError(Exception):
+        status_code = 401
+
+        def __str__(self):
+            return "authorization failed with secret token do_not_leak"
+
+    def fail_triage(_payload):
+        raise APIError()
+
+    monkeypatch.setattr(qai, "triage", fail_triage)
+    code, body = _post_raw(server + "/api/ai/triage", json.dumps({"qasm": BELL}).encode())
+    assert code == 503
+    assert "HTTP 401" in body
+    assert "server-side credentials" in body
+    assert "do_not_leak" not in body
+
+
 def test_scan_warns_when_user_circuit_contains_unmodeled_gate(server):
     custom_qasm = "OPENQASM 2.0;\nqreg q[1];\nuser_defined_external_gate q[0];\n"
     status, body = _post(server + "/api/scan", {"qasm": custom_qasm})

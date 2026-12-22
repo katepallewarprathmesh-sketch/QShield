@@ -61,6 +61,22 @@ def _stats(ir: CircuitIR) -> dict[str, int]:
     return {"qubits": ir.num_qubits, "gates": len(ir.gates), "depth": ir.get_depth()}
 
 
+def _ai_upstream_error(exc: Exception) -> str:
+    """Return useful AI failure context without forwarding SDK/provider bodies."""
+    status = getattr(exc, "status_code", None)
+    if status in (401, 403):
+        return f"AI provider rejected the server-side credentials or access (HTTP {status}). Check Workbench readiness and provider permissions."
+    if status == 429:
+        return "AI provider rate limit reached (HTTP 429). Wait briefly and retry."
+    if isinstance(status, int) and status >= 500:
+        return f"AI provider is temporarily unavailable (HTTP {status}). Retry later."
+    if type(exc).__name__ == "APIConnectionError":
+        return "Could not connect to the AI provider. Check server network access and retry."
+    if type(exc).__name__ == "SarvamUnavailable":
+        return "AI is not configured on this Workbench server. Check the AI status panel."
+    return f"AI provider request failed{f' (HTTP {status})' if isinstance(status, int) else ''}. Retry or check server-side AI configuration."
+
+
 def _scan_qasm(qasm: str) -> dict[str, Any]:
     from qshield.core.parsers.qasm_parser import parse_qasm
 
@@ -380,11 +396,11 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
         except ValueError as exc:
             # Parser and request validation errors are client mistakes, not server faults.
             self._json(400, {"error": f"invalid input: {exc}"})
-        except Exception as exc:  # Sarvam/AI upstream failures surface as 503; the rest as 500
+        except Exception as exc:  # Keep provider response bodies and request details server-side.
             if type(exc).__name__ in ("SarvamUnavailable", "APIError", "APIConnectionError", "RateLimitError"):
-                self._json(503, {"error": f"AI upstream error: {exc}"})
+                self._json(503, {"error": _ai_upstream_error(exc)})
             else:
-                self._json(500, {"error": f"{type(exc).__name__}: {exc}"})
+                self._json(500, {"error": f"{type(exc).__name__}: request failed"})
 
 
 def _is_loopback_host(host: str) -> bool:
