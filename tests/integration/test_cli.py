@@ -71,7 +71,10 @@ def test_scan_html_out(tmp_path):
     out = tmp_path / "out.html"
     r = runner.invoke(app, ["scan", str(f), "--format", "html", "-o", str(out)])
     assert r.exit_code == 0
-    assert "<!DOCTYPE html>" in out.read_text()
+    html = out.read_text()
+    assert "<!DOCTYPE html>" in html
+    assert "Assessment: Inconclusive" in html
+    assert "not a guarantee that the circuit is safe" in html
 
 
 def test_scan_unknown_format(tmp_path):

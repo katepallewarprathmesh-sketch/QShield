@@ -63,6 +63,12 @@
     <div class="tile"><div class="n">{{ report.num_qubits }} / {{ report.num_gates }}</div><div class="t">Qubits / Gates</div></div>
   </div>
 
+  {% if assessment %}
+  <section class="coverage {{ 'complete' if assessment.coverage_complete else 'inconclusive' }}">
+    <h2>Assessment: {% if assessment.status == 'findings_present' %}Findings present{% elif assessment.status == 'findings_present_coverage_incomplete' %}Findings present · coverage incomplete{% elif assessment.status == 'no_high_or_critical_findings' %}No high-severity findings{% else %}Inconclusive{% endif %}</h2>
+    <p>Interpretation uses the high-or-critical finding threshold. This assessment is not a guarantee that the circuit is safe.</p>
+  </section>
+  {% endif %}
   {% if coverage %}
   <section class="coverage {{ coverage.overall_status }}">
     <h2>Analysis coverage: {{ coverage.overall_status }}</h2>

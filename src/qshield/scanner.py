@@ -199,7 +199,14 @@ class ScanResults:
             "high": self.summary.high, "medium": self.summary.medium,
             "low": self.summary.low,
         }
-        return render_html(self.findings, summary, report, version=__version__, coverage=self.coverage)
+        return render_html(
+            self.findings,
+            summary,
+            report,
+            version=__version__,
+            coverage=self.coverage,
+            assessment=self.assessment,
+        )
 
     # spec calls this to_pdf; we expose it but raise a clear error if the
     # optional dependency is missing.
