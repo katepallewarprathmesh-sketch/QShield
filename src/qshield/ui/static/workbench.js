@@ -233,14 +233,32 @@ async function runScan() {
         const d = await apiPost('/api/scan', { qasm: source });
         const fs = (d.findings || []).slice().sort((a, b) => (sevOrder[a.severity] ?? 9) - (sevOrder[b.severity] ?? 9));
         const meta = `<div class="scan-meta"><span><b>${d.stats.gates}</b> gates</span><span><b>${d.stats.depth}</b> depth</span><span><b>${d.stats.qubits}</b> qubits</span><span><b>${fs.length}</b> finding(s)</span></div>`;
+        const assessment = d.assessment || {};
+        const status = assessment.status || 'inconclusive';
+        const coverage = d.coverage?.overall_status || 'unknown';
+        const statusText = {
+            findings_present: 'Findings present',
+            findings_present_coverage_incomplete: 'Findings present · coverage incomplete',
+            no_high_or_critical_findings: 'No high-severity findings',
+            inconclusive: 'Assessment inconclusive'
+        };
+        const statusDetail = {
+            findings_present: 'Review the findings and coverage before acting.',
+            findings_present_coverage_incomplete: 'Review findings and coverage; some requested analysis did not complete conclusively.',
+            no_high_or_critical_findings: 'This result is not a guarantee that the circuit is safe.',
+            inconclusive: 'Some requested analysis did not complete conclusively. Review warnings and coverage.'
+        };
+        const hasActionableFinding = fs.some(f => f.severity === 'critical' || f.severity === 'high');
+        const assessmentTone = hasActionableFinding ? 'high' : status === 'no_high_or_critical_findings' ? 'info' : 'medium';
+        const assessmentPanel = `<div class="find ${assessmentTone}"><h4><span class="pill ${assessmentTone}">${esc(statusText[status] || statusText.inconclusive)}</span>Assessment · coverage ${esc(coverage)}</h4><p>${esc(statusDetail[status] || statusDetail.inconclusive)}</p></div>`;
         const warnings = (d.warnings || []).map(w => `<div class="find medium"><h4><span class="pill medium">review</span>Analysis warning</h4><p>${esc(w)}</p></div>`).join('');
         const warningPanel = warnings ? `<div class="analysis-warnings"><h4>Review before interpreting results</h4>${warnings}</div>` : '';
         if (!fs.length) {
-            out.innerHTML = meta + warningPanel + '<div class="find info"><h4><span class="pill info">info</span>No findings</h4><p>Static + signature analysis found nothing in this circuit. Absence of evidence — not proof of cleanliness.</p></div>';
+            out.innerHTML = meta + assessmentPanel + warningPanel + '<div class="find info"><h4><span class="pill info">info</span>No findings</h4><p>Static + signature analysis found nothing in this circuit. Absence of evidence — not proof of cleanliness.</p></div>';
             shareCircuit(source, lastLoadedName);
             return;
         }
-        out.innerHTML = meta + warningPanel + severitySummary(fs) +
+        out.innerHTML = meta + assessmentPanel + warningPanel + severitySummary(fs) +
             '<div class="finding-tools"><input id="scan-search" type="search" aria-label="Search findings" placeholder="Search title, ID, threat, or remediation"><select id="scan-severity" aria-label="Filter findings by severity"><option value="">All severities</option><option>critical</option><option>high</option><option>medium</option><option>low</option><option>info</option></select></div>' +
             '<p id="scan-match-count" class="finding-count" role="status" aria-live="polite"></p><div id="scan-table"></div>';
         const renderFiltered = () => {

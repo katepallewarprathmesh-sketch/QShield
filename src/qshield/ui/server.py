@@ -84,6 +84,11 @@ def _scan_qasm(qasm: str) -> dict[str, Any]:
     return {
         "findings": [f.to_dict() for f in findings],
         "stats": _stats(ir),
+        "assessment": results.assessment,
+        "coverage": {
+            "overall_status": results.coverage["overall_status"],
+            "summary": results.coverage["summary"],
+        },
         "warnings": warnings,
     }
 

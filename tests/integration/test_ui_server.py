@@ -176,6 +176,9 @@ def test_scan_endpoint_bell_is_clean_ish(server):
     data = json.loads(body)
     assert data["stats"]["qubits"] == 2 and data["stats"]["gates"] >= 2  # gates exclude position-less measurements
     assert isinstance(data["findings"], list)
+    assert data["assessment"]["status"] == "inconclusive"
+    assert data["assessment"]["coverage_complete"] is False
+    assert data["coverage"]["overall_status"] == "inconclusive"
 
 
 def test_scan_accepts_user_supplied_qasm_not_in_bundled_examples(server):
