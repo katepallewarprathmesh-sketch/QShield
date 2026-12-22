@@ -17,7 +17,7 @@ import os
 import secrets
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from urllib.parse import parse_qs, urlparse
 
 from qshield import __version__
@@ -201,6 +201,9 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
         self._send(code, json.dumps(obj).encode(), "application/json")
 
     def _read_json(self) -> dict[str, Any]:
+        content_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+        if content_type != "application/json" and not content_type.endswith("+json"):
+            raise PolicyError("Content-Type must be application/json")
         length = int(self.headers.get("Content-Length", "0") or 0)
         if length > MAX_BODY:
             raise PolicyError("request body exceeds 8 MiB cap")
@@ -289,6 +292,22 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path = urlparse(self.path).path
+        origin = self.headers.get("Origin")
+        fetch_site = self.headers.get("Sec-Fetch-Site", "").lower()
+        if fetch_site == "cross-site":
+            self._json(403, {"error": "cross-site requests are not allowed"})
+            return
+        if origin:
+            host = self.headers.get("Host", "")
+            parsed_origin = urlparse(origin)
+            if parsed_origin.scheme not in ("http", "https") or parsed_origin.netloc.lower() != host.lower():
+                self._json(403, {"error": "request origin does not match the Workbench host"})
+                return
+            if not getattr(self.server, "allow_remote_origin", False):
+                request_host = urlparse("//" + host).hostname or ""
+                if not _is_loopback_host(request_host):
+                    self._json(403, {"error": "non-loopback Host headers are not allowed"})
+                    return
         try:
             body = self._read_json()
             if path == "/api/ai/check":
@@ -425,6 +444,7 @@ def run_workbench(host: str = "127.0.0.1", port: int = 8765, *, allow_remote: bo
             "authentication and must be protected by a trusted TLS/authentication proxy"
         )
     server = ThreadingHTTPServer((host, port), WorkbenchHandler)
+    cast(Any, server).allow_remote_origin = allow_remote
     server.daemon_threads = True
     shown_host = "localhost" if host == "127.0.0.1" else host
     print(f"QSHIELD Workbench {__version__} — http://{shown_host}:{server.server_address[1]}")

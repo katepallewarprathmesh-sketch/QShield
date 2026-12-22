@@ -67,6 +67,55 @@ def _post_raw(url, raw: bytes):
             return e.code, e.read().decode()
 
 
+def test_post_allows_same_origin_request(server):
+    req = urllib.request.Request(
+        server + "/api/scan",
+        data=json.dumps({"qasm": BELL}).encode(),
+        headers={
+            "Content-Type": "application/json",
+            "Origin": server,
+            "Sec-Fetch-Site": "same-origin",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=30) as response:
+        assert response.status == 200
+        assert json.loads(response.read())["stats"]["qubits"] == 2
+
+
+def test_post_rejects_simple_form_content_type(server):
+    req = urllib.request.Request(
+        server + "/api/ai/check",
+        data=b"{}",
+        headers={"Content-Type": "text/plain"},
+    )
+    try:
+        urllib.request.urlopen(req, timeout=15)
+    except urllib.error.HTTPError as exc:
+        assert exc.code == 400
+        assert "Content-Type must be application/json" in exc.read().decode()
+    else:
+        pytest.fail("simple content types must not reach stateful API routes")
+
+
+def test_post_rejects_cross_origin_request(server):
+    req = urllib.request.Request(
+        server + "/api/ai/check",
+        data=b"{}",
+        headers={
+            "Content-Type": "application/json",
+            "Origin": "https://attacker.example",
+            "Sec-Fetch-Site": "cross-site",
+        },
+    )
+    try:
+        urllib.request.urlopen(req, timeout=15)
+    except urllib.error.HTTPError as exc:
+        assert exc.code == 403
+        assert "cross-site" in exc.read().decode()
+    else:
+        pytest.fail("cross-site POST should be rejected")
+
+
 def test_page_serves(server):
     with urllib.request.urlopen(server + "/", timeout=15) as response:
         status = response.status
