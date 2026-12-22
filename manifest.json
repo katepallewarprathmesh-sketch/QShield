@@ -6,8 +6,8 @@
   "files": [
     {
       "path": "assets/workbench.js",
-      "sha256": "e39e9f1dde1e77085d7dbf66285b9f52c916990948e9f3a1915146c31b3cce0e",
-      "bytes": 30330
+      "sha256": "3c4db1a96db461384b00a7c1a13ba823de8fd0fc9eed22f93b20ad86d10dc8eb",
+      "bytes": 30983
     },
     {
       "path": "benchmark.html",
@@ -86,8 +86,8 @@
     },
     {
       "path": "vendor/qshield.whl",
-      "sha256": "b3b5dd8095b7eb49c77564251580382e9b4691b12a202fd9ec016c726686903f",
-      "bytes": 412240
+      "sha256": "475c4698139e99fcd7552ed59fd5afaad139b06bc3dfe9ebdb40e142838ea40f",
+      "bytes": 412541
     },
     {
       "path": "workbench.html",
