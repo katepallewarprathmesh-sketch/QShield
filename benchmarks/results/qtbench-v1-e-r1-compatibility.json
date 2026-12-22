@@ -1,0 +1,74 @@
+{
+  "all_source_counts": {
+    "QASMBench": {
+      "golden": 82,
+      "infected": 820
+    },
+    "other": {
+      "golden": 176,
+      "infected": 1760
+    },
+    "revlib": {
+      "golden": 226,
+      "infected": 2260
+    }
+  },
+  "attribution": [
+    "QTBench V1-E authors: Wildisley Jos\u00e9 de Souza Filho, Bryan Kano Ferreira, and Victor Takashi Hayashi; CC BY 4.0 for QTBench-owned data, metadata, labels, pairings, and arrangement.",
+    "Also cite QASMBench and VeriQBench for their respective selected circuit subsets; details are in QTBench LICENSE-DATA and CITATION.cff."
+  ],
+  "compatibility": {
+    "gate_counts": {
+      "cx": 205847,
+      "u": 460979
+    },
+    "parser_warnings": 0,
+    "selected_unique_files_parsed": 2838
+  },
+  "dataset": "QTBench V1-E",
+  "dataset_commit": "c2e2d94ff3479ca5f99cb811c4758bcc71a04663",
+  "dataset_manifest_sha256": "4534f66eeed1834664ecdda64a8f08f539cab8a2e704e76a76f5c96b513695dd",
+  "detector_performance_run": false,
+  "excluded_source_for_this_audit": {
+    "golden": 226,
+    "infected": 2260,
+    "reason": "upstream terms are ambiguous; excluded from parser compatibility subset pending direct confirmation",
+    "source": "RevLib"
+  },
+  "limitations": [
+    "This confirms QASM parse compatibility only; it does not establish semantic equivalence or detection performance.",
+    "The selected subset excludes RevLib-derived circuits.",
+    "No circuit files are copied into or published with this report."
+  ],
+  "manifest_entries_verified": 5326,
+  "metadata_rows": 5324,
+  "metadata_sha256": "22907cd930865d7d1b390f866982fe69d473c931a8051466eda143ae5aa3a0f5",
+  "qshield_commit": "4580e95b35f8149e3b1ccc0b0c66ad5886920c58",
+  "qshield_version": "1.9.0",
+  "selected_inventory_sha256": "7b77b56a64bd137c67321f64042329690f248d709a302cafc6d492541fd4e25a",
+  "selected_licensed_sources": {
+    "QASMBench": {
+      "circuits_parsed": 902,
+      "golden": 82,
+      "infected": 820,
+      "infected_with_novel_gate_names": 6,
+      "license": "BSD-style Battelle Memorial Institute terms, as reproduced in LICENSE-DATA",
+      "logical_groups": 42,
+      "upstream_commit": "357b942396d5c2b7cbc1c229c585a6ef5ccaebac"
+    },
+    "VeriQBench": {
+      "circuits_parsed": 1936,
+      "golden": 176,
+      "infected": 1760,
+      "infected_with_novel_gate_names": 138,
+      "license": "MIT, as documented in LICENSE-DATA",
+      "logical_groups": 176,
+      "upstream_commit": "dc2651cacf01367ae8ffa54e4e81c0afdcc11c71"
+    }
+  },
+  "semantic_parser": "QShield QASM 2 parser; parse-only compatibility check, not semantic equivalence or detector scoring",
+  "source_archive_kind": "GitHub codeload ZIP for the immutable release commit; not the release-asset ZIP",
+  "source_archive_sha256": "429ed5aa09641041fca0975fa7ca4f72f38ef9acb1007e4e88aead6896d830ee",
+  "spec_version": "qshield-qtbench-v1-e-r1-compatibility-v1",
+  "tag": "qtbench-v1-e-r1"
+}
