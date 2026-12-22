@@ -31,6 +31,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import tempfile
 import urllib.error
@@ -38,15 +39,23 @@ import urllib.request
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
 
 MANIFEST_NAME = "manifest.json"
+MAX_MANIFEST_BYTES = 1 * 1024 * 1024
+MAX_SIGNATURE_FILE_BYTES = 1 * 1024 * 1024
+MAX_PACK_BYTES = 16 * 1024 * 1024
+MAX_PACK_FILES = 512
+_PACK_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.ya?ml$")
+_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 ENV_REPO_URL = "QSHIELD_SIGNATURE_REPO"
 # Canonical publication URL for the community pack.  Overridable via
 # ``QSHIELD_SIGNATURE_REPO`` — releases build this URL from the pack in
 # ``src/qshield/signatures/community/``; until then set the env var or use
 # ``--offline`` (installs the bundled pack).
 DEFAULT_REPO_URL = (
-    "https://raw.githubusercontent.com/qshield-project/qshield/main/"
+    "https://raw.githubusercontent.com/katepallewarprathmesh-sketch/QShield/main/"
     "src/qshield/signatures/community/manifest.json"
 )
 
@@ -78,17 +87,49 @@ def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _fetch_bytes(url: str, timeout: int = 30) -> bytes:
-    if url.startswith(("http://", "https://", "file://")):
+def _fetch_bytes(url: str, timeout: int = 30, *, max_bytes: int = MAX_SIGNATURE_FILE_BYTES) -> bytes:
+    scheme = urlsplit(url).scheme.lower()
+    if scheme == "http":
+        raise UpdateError("unencrypted HTTP signature sources are refused; use HTTPS or a local file")
+    if scheme in {"https", "file"}:
         try:
-            with urllib.request.urlopen(url, timeout=timeout) as resp:  # noqa: S310 - URL is explicit/opt-in
-                return resp.read()
+            with urllib.request.urlopen(url, timeout=timeout) as resp:  # noqa: S310 - explicit update source
+                if scheme == "https" and urlsplit(resp.geturl()).scheme.lower() != "https":
+                    raise UpdateError("HTTPS signature source redirected to an unencrypted URL")
+                data = resp.read(max_bytes + 1)
         except urllib.error.URLError as exc:
             raise UpdateError(f"failed to fetch {url}: {exc}") from exc
-    path = Path(url).expanduser()
-    if not path.exists():
-        raise UpdateError(f"signature source not found: {url}")
-    return path.read_bytes()
+    else:
+        path = Path(url).expanduser()
+        if not path.exists():
+            raise UpdateError(f"signature source not found: {url}")
+        with path.open("rb") as stream:
+            data = stream.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise UpdateError(f"signature download exceeds the {max_bytes}-byte limit")
+    return data
+
+
+def _validate_pack_entries(files: Any) -> list[dict[str, str]]:
+    if not isinstance(files, list):
+        raise UpdateError("manifest must contain a 'files' array (may be empty)")
+    if len(files) > MAX_PACK_FILES:
+        raise UpdateError(f"signature pack exceeds the {MAX_PACK_FILES}-file limit")
+    validated: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for entry in files:
+        if not isinstance(entry, dict) or "name" not in entry or "sha256" not in entry:
+            raise UpdateError("each manifest file entry needs 'name' and 'sha256'")
+        name, digest = entry["name"], entry["sha256"]
+        if not isinstance(name, str) or not _PACK_NAME_RE.fullmatch(name):
+            raise UpdateError("signature file names must be plain .yaml/.yml filenames")
+        if name in seen:
+            raise UpdateError(f"duplicate signature file name: {name}")
+        if not isinstance(digest, str) or not _SHA256_RE.fullmatch(digest):
+            raise UpdateError(f"invalid sha256 for signature file: {name}")
+        seen.add(name)
+        validated.append({"name": name, "sha256": digest})
+    return validated
 
 
 def _pack_base_url(manifest_url: str) -> str:
@@ -99,19 +140,23 @@ def _pack_base_url(manifest_url: str) -> str:
 
 
 def read_manifest(source: str, timeout: int = 30) -> dict:
-    raw = _fetch_bytes(source, timeout=timeout)
+    raw = _fetch_bytes(source, timeout=timeout, max_bytes=MAX_MANIFEST_BYTES)
+
+    def reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        result: dict[str, Any] = {}
+        for key, value in pairs:
+            if key in result:
+                raise UpdateError(f"duplicate manifest key: {key}")
+            result[key] = value
+        return result
+
     try:
-        manifest = json.loads(raw.decode("utf-8"))
+        manifest = json.loads(raw.decode("utf-8"), object_pairs_hook=reject_duplicate_keys)
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise UpdateError(f"manifest at {source} is not valid JSON: {exc}") from exc
     if not isinstance(manifest, dict):
         raise UpdateError("manifest must be a JSON object")
-    files = manifest.get("files")
-    if not isinstance(files, list):
-        raise UpdateError("manifest must contain a 'files' array (may be empty)")
-    for entry in files:
-        if not isinstance(entry, dict) or "name" not in entry or "sha256" not in entry:
-            raise UpdateError("each manifest file entry needs 'name' and 'sha256'")
+    manifest["files"] = _validate_pack_entries(manifest.get("files"))
     return manifest
 
 
@@ -145,6 +190,20 @@ def verify_and_load_files(files: dict[str, bytes]) -> list[str]:
 
 def install_pack(files: dict[str, bytes], manifest: dict, install_dir: Path) -> UpdateReport:
     """Verify + atomically install ``files`` into ``install_dir``."""
+    entries = _validate_pack_entries(manifest.get("files"))
+    expected_names = {entry["name"] for entry in entries}
+    if set(files) != expected_names:
+        raise UpdateError("provided signature files do not match the validated manifest")
+    total_bytes = 0
+    for name, data in files.items():
+        if not isinstance(data, bytes) or len(data) > MAX_SIGNATURE_FILE_BYTES:
+            raise UpdateError(f"signature file exceeds the {MAX_SIGNATURE_FILE_BYTES}-byte limit: {name}")
+        total_bytes += len(data)
+    if total_bytes > MAX_PACK_BYTES:
+        raise UpdateError(f"signature pack exceeds the {MAX_PACK_BYTES}-byte total limit")
+    hash_errors = _check_hashes(files, {"files": entries})
+    if hash_errors:
+        raise UpdateError("signature pack failed verification: " + "; ".join(hash_errors))
     errors = verify_and_load_files(files)
     if errors:
         return UpdateReport(False, "staged", manifest.get("pack_version"), 0,
@@ -192,8 +251,12 @@ def update(url: str | None = None, install_dir: Path | None = None,
         if not manifest_path.exists():
             raise UpdateError(f"bundled community pack missing manifest: {manifest_path}")
         manifest = read_manifest(str(manifest_path))
-        bundled_files = {entry["name"]: (pack / entry["name"]).read_bytes()
-                         for entry in manifest["files"]}
+        bundled_files = {
+            entry["name"]: _fetch_bytes(str(pack / entry["name"]), max_bytes=MAX_SIGNATURE_FILE_BYTES)
+            for entry in manifest["files"]
+        }
+        if sum(map(len, bundled_files.values())) > MAX_PACK_BYTES:
+            raise UpdateError(f"signature pack exceeds the {MAX_PACK_BYTES}-byte total limit")
         base_errors = _check_hashes(bundled_files, manifest)
         if base_errors:
             raise UpdateError("bundled pack failed verification: " + "; ".join(base_errors))
@@ -205,8 +268,13 @@ def update(url: str | None = None, install_dir: Path | None = None,
     manifest = read_manifest(source, timeout=timeout)
     base = _pack_base_url(source)
     files: dict[str, bytes] = {}
+    total_bytes = 0
     for entry in manifest["files"]:
-        files[entry["name"]] = _fetch_bytes(base + entry["name"], timeout=timeout)
+        data = _fetch_bytes(base + entry["name"], timeout=timeout)
+        total_bytes += len(data)
+        if total_bytes > MAX_PACK_BYTES:
+            raise UpdateError(f"signature pack exceeds the {MAX_PACK_BYTES}-byte total limit")
+        files[entry["name"]] = data
     hash_errors = _check_hashes(files, manifest)
     if hash_errors:
         raise UpdateError("downloaded pack failed verification: " + "; ".join(hash_errors))

@@ -224,8 +224,8 @@ def test_fetch_bytes_file_url_and_missing(tmp_path):
         updater._fetch_bytes(str(tmp_path / "nope.bin"))
 
 
-def test_fetch_bytes_http_failure_raises():
-    with pytest.raises(UpdateError, match="failed to fetch"):
+def test_fetch_bytes_refuses_unencrypted_http():
+    with pytest.raises(UpdateError, match="unencrypted HTTP"):
         updater._fetch_bytes("http://127.0.0.1:1/manifest.json", timeout=2)
 
 
@@ -247,6 +247,39 @@ def test_read_manifest_rejects_garbage_and_bad_shapes(tmp_path):
         p.write_text(json.dumps(doc), encoding="utf-8")
         with pytest.raises(UpdateError, match=msg):
             updater.read_manifest(str(p))
+
+
+def test_signature_manifest_rejects_paths_duplicates_and_bad_hashes(tmp_path):
+    for files in (
+        [{"name": "../outside.yaml", "sha256": "0" * 64}],
+        [{"name": "..\\\\outside.yaml", "sha256": "0" * 64}],
+        [{"name": "x.yaml", "sha256": "0" * 64}, {"name": "x.yaml", "sha256": "0" * 64}],
+        [{"name": "x.yaml", "sha256": "not-a-digest"}],
+    ):
+        manifest_path = tmp_path / "manifest.json"
+        manifest_path.write_text(json.dumps({"files": files}), encoding="utf-8")
+        with pytest.raises(UpdateError):
+            updater.read_manifest(str(manifest_path))
+
+
+def test_signature_install_rejects_path_escape(tmp_path):
+    outside = tmp_path / "outside.yaml"
+    payload = GOOD_SIG.encode()
+    manifest = {"files": [{"name": "../outside.yaml", "sha256": updater.sha256_bytes(payload)}]}
+    with pytest.raises(UpdateError, match=r"plain \.yaml/\.yml filenames"):
+        updater.install_pack({"../outside.yaml": payload}, manifest, tmp_path / "install")
+    assert not outside.exists()
+
+
+def test_fetch_bytes_enforces_size_limit(tmp_path):
+    oversized = tmp_path / "large"
+    oversized.write_bytes(b"x" * 11)
+    with pytest.raises(UpdateError, match="exceeds the 10-byte limit"):
+        updater._fetch_bytes(str(oversized), max_bytes=10)
+
+
+def test_default_signature_url_uses_project_repository():
+    assert "katepallewarprathmesh-sketch/QShield/main" in updater.DEFAULT_REPO_URL
 
 
 def test_verify_and_load_files_error_matrix():

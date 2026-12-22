@@ -65,23 +65,30 @@ def verify_pack(pack_dir: Path | None = None) -> list[str]:
     manifest_path = pack / MANIFEST_NAME
     if not manifest_path.exists():
         return [f"missing {MANIFEST_NAME} in {pack}"]
-    import json
+    from qshield.signatures.updater import UpdateError, read_manifest
 
     try:
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except Exception as exc:
+        manifest = read_manifest(str(manifest_path))
+    except (OSError, UpdateError) as exc:
         return [f"manifest unreadable: {exc}"]
-    for entry in manifest.get("files", []):
-        name, want = entry.get("name"), str(entry.get("sha256", "")).lower()
+    root = pack.resolve()
+    for entry in manifest["files"]:
+        name, want = entry["name"], entry["sha256"]
         path = pack / name
-        if not path.exists():
+        try:
+            resolved = path.resolve(strict=True)
+        except OSError:
             errors.append(f"{name}: listed in manifest but missing on disk")
             continue
-        got = sha256_bytes(path.read_bytes()).lower()
+        if resolved.parent != root or path.is_symlink() or not resolved.is_file():
+            errors.append(f"{name}: manifest entry must refer to a regular file inside the pack")
+            continue
+        got = sha256_bytes(resolved.read_bytes()).lower()
         if got != want:
             errors.append(f"{name}: sha256 drift (manifest {want[:12]}… != disk {got[:12]}…)")
-    listed = {e.get("name") for e in manifest.get("files", [])}
-    for extra in sorted(p.name for p in pack.glob("*.yaml")):
+    listed = {entry["name"] for entry in manifest["files"]}
+    disk_files = [*pack.glob("*.yaml"), *pack.glob("*.yml")]
+    for extra in sorted(path.name for path in disk_files):
         if extra not in listed:
             errors.append(f"{extra}: present on disk but not in manifest")
     return errors
