@@ -65,6 +65,17 @@ def test_static_page_ai_status_names_the_real_cause():
         assert "pip install -e . && qshield ui" in text
 
 
+def test_static_ai_triage_speaks_with_browser_voice_instead_of_cloud_endpoint():
+    repo = Path(__file__).resolve().parents[2]
+    bootstrap = (repo / "frontend" / "src" / "bootstrap.ts").read_text(encoding="utf-8")
+    for path in (repo / "frontend" / "src" / "workbench.ts", repo / "src" / "qshield" / "ui" / "static" / "workbench.js"):
+        text = path.read_text(encoding="utf-8")
+        assert "staticAiPage" in text
+        assert "speechSynthesis.speak" in text
+        assert "browser voice" in text
+    assert "static_page: true" in bootstrap
+
+
 def test_probe_tab_auto_runs_on_open_in_source_and_bundle():
     """Opening the Robustness tab probes the already-scanned circuit without a click."""
     repo = Path(__file__).resolve().parents[2]

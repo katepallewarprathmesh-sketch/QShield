@@ -372,6 +372,7 @@ async function aiStatus() {
         return;
     try {
         const d = await api('/api/ai/status');
+        staticAiPage = !!d.static_page;
         if (d.configured) {
             el.innerHTML = '<span class="pill robust">AI ready</span> <span class="muted">Sarvam AI is configured on this Workbench server. Triage, translation, and voice actions run live.</span>';
         }
@@ -412,15 +413,17 @@ async function runAiTriage() {
         }
         const d = await apiPost('/api/ai/triage', { qasm: source });
         lastAiReply = d.reply;
+        staticAiPage = !!d.static_page;
         out.innerHTML = '<div class="ai-reply">' + esc(d.reply) + '</div>' +
             '<p class="muted" style="margin-top:10px; border-top:1px solid var(--line); padding-top:10px">' + esc(d.disclaimer) + '</p>' +
-            '<button class="btn secondary" data-action="speak-reply">🔊 Speak this reply</button>';
+            '<button class="btn secondary" data-action="speak-reply">🔊 ' + (staticAiPage ? 'Read reply aloud in browser' : 'Speak this reply') + '</button>';
     }
     catch (e) {
         out.innerHTML = '<div class="err">' + esc(e.message) + '</div>';
     }
 }
 let lastAiReply = '';
+let staticAiPage = false;
 let recMedia = null, recChunks = [], recBlob = null;
 async function speakText(text) {
     const outEl = $('#tts-out');
@@ -446,8 +449,22 @@ async function speakText(text) {
 }
 async function runTts() { const t = $('#tts-text').value.trim(); if (t)
     await speakText(t); }
-function speakLastReply() { if (!lastAiReply)
-    return; $('#tts-text').value = lastAiReply.slice(0, 1500); speakText(lastAiReply); }
+function speakLastReply() {
+    if (!lastAiReply)
+        return;
+    $('#tts-text').value = lastAiReply.slice(0, 1500);
+    if (staticAiPage) {
+        if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
+            $('#tts-out').textContent = 'Browser speech is not supported here; cloud voice requires the server-backed local Workbench.';
+            return;
+        }
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(new SpeechSynthesisUtterance(lastAiReply.slice(0, 1500)));
+        $('#tts-out').textContent = 'Reading reply aloud with your browser voice; no cloud voice request was made.';
+        return;
+    }
+    speakText(lastAiReply);
+}
 async function toggleRecord() {
     try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
