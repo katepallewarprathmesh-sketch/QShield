@@ -35,6 +35,8 @@ def test_scan_clean_text(tmp_path):
     f.write_text(BELL)
     r = runner.invoke(app, ["scan", str(f)])
     assert r.exit_code == 0, r.output
+    assert "Analysis coverage: inconclusive" in r.output
+    assert "Assessment: Inconclusive" in r.output
 
 
 def test_scan_malicious_fails_on_high(tmp_path):

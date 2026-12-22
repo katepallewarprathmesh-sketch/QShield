@@ -61,6 +61,15 @@ def _render_text_summary(results: ScanResults) -> None:
         f"inconclusive/skipped {coverage_summary['inconclusive_pipeline_runs']}  |  "
         f"requested not started {coverage_summary['requested_pipeline_runs_not_started']}"
     )
+    assessment = results.assessment
+    assessment_labels = {
+        "findings_present": ("red", "Findings present"),
+        "findings_present_coverage_incomplete": ("red", "Findings present · coverage incomplete"),
+        "no_high_or_critical_findings": ("green", "No high-severity findings"),
+        "inconclusive": ("yellow", "Inconclusive"),
+    }
+    assessment_color, assessment_text = assessment_labels.get(assessment["status"], ("yellow", "Inconclusive"))
+    console.print(f"Assessment: [{assessment_color}]{assessment_text}[/{assessment_color}]")
     if not results.findings:
         console.print("[bold green]✓ No findings above threshold[/bold green]")
         if coverage["overall_status"] != "complete":
