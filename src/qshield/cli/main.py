@@ -770,7 +770,7 @@ def provenance_transform_report(
 # ai (optional Sarvam AI cloud integration)
 # ==================================================================
 ai_app = typer.Typer(
-    help="AI-powered finding explanations and remediation prioritization via Sarvam AI cloud. Sends finding data to api.sarvam.ai. Requires pip install sarvamai and SARVAM_API_KEY."
+    help="AI-powered finding explanations and remediation prioritization via Sarvam AI cloud. Sends finding data to api.sarvam.ai. Requires pip install 'qshield[sarvam-ai]' and SARVAM_API_KEY."
 )
 app.add_typer(ai_app, name="ai")
 

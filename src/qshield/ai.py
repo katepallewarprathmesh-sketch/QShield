@@ -5,7 +5,7 @@ A companion to the offline core: this module runs only when you invoke
 Sarvam AI's cloud API, and the reply gives a plain-English lead for human
 review that complements QSHIELD's evidence.
 
-Requires: pip install sarvamai  and  SARVAM_API_KEY in the environment or a
+Requires: pip install 'qshield[sarvam-ai]'  and  SARVAM_API_KEY in the environment or a
 gitignored .env file.
 """
 
@@ -53,7 +53,7 @@ def _client():
     try:
         from sarvamai import SarvamAI
     except ImportError as exc:
-        raise SarvamUnavailable("The 'sarvamai' package is required: pip install sarvamai") from exc
+        raise SarvamUnavailable("Sarvam AI support is required: pip install 'qshield[sarvam-ai]'") from exc
     return SarvamAI(api_subscription_key=key)
 
 
@@ -139,7 +139,7 @@ def readiness() -> dict[str, Any]:
         hint = "Export SARVAM_API_KEY, or add it to a .env file next to the project."
     elif not has_sdk:
         reason = "SARVAM_API_KEY is set but the 'sarvamai' package is not installed."
-        hint = "pip install sarvamai, then restart the Workbench."
+        hint = "Install AI support with pip install 'qshield[sarvam-ai]', then restart the Workbench."
     else:
         reason = ""
         hint = ""

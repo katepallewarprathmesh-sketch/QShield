@@ -44,6 +44,7 @@ pytket = ["pytket>=1.30"]
 plugins = ["wasmtime>=44,<51"]
 provenance = ["cryptography>=42"]
 pqc-signatures = ["cryptography>=48"]
+sarvam-ai = ["sarvamai>=0.1.52"]
 all-frameworks = ["qshield[qiskit,cirq,pennylane,braket,pytket]"]
 
 # Formal verification
