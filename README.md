@@ -67,8 +67,11 @@ In Python:
 import qshield
 
 results = qshield.scan("circuit.qasm")
-print(results.is_clean)
+print(results.is_clean)       # legacy high/critical-finding threshold; not a safety claim
+print(results.assessment)     # coverage-aware status and threshold basis
 ```
+
+`is_clean` means no high-or-critical finding was emitted; it does not mean every requested analysis completed. Check `results.assessment` (and the detailed coverage report) before interpreting a scan as conclusive.
 
 ## How it works
 

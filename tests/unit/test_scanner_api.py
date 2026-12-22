@@ -9,6 +9,12 @@ def test_scan_results_filter_and_dunder(tmp_path):
     results = scanner.run_quick()
     assert len(results) == len(results.findings)
     assert bool(results) == results.is_clean
+    report = results.to_dict()
+    assert report["is_clean"] is True
+    assert report["assessment"]["status"] == "inconclusive"
+    assert report["assessment"]["coverage_complete"] is False
+    assert report["assessment"]["decision_threshold"] == "high_or_critical"
+    assert "not a coverage or safety claim" in report["assessment"]["is_clean_basis"]
     assert "<ScanResults" in repr(results)
     filtered = results.filter(severity="high")
     assert all(f.severity == "high" for f in filtered.findings)

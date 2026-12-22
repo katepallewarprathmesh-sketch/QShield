@@ -121,6 +121,29 @@ class ScanResults:
         """Whether no high-or-critical finding was emitted; not a coverage claim."""
         return not any(f.severity_rank >= SEVERITY_ORDER["high"] for f in self._findings)
 
+    @property
+    def assessment(self) -> dict[str, Any]:
+        """Return a coverage-aware interpretation without changing fail-on behavior.
+
+        ``is_clean`` remains the legacy high/critical-threshold boolean. This
+        separate object prevents callers from treating that boolean as proof
+        that every requested analysis completed or that the circuit is safe.
+        """
+        coverage_complete = self.coverage.get("overall_status") == "complete"
+        high_findings = any(f.severity_rank >= SEVERITY_ORDER["high"] for f in self._findings)
+        if high_findings:
+            status = "findings_present" if coverage_complete else "findings_present_coverage_incomplete"
+        elif coverage_complete:
+            status = "no_high_or_critical_findings"
+        else:
+            status = "inconclusive"
+        return {
+            "status": status,
+            "decision_threshold": "high_or_critical",
+            "coverage_complete": coverage_complete,
+            "is_clean_basis": "no high-or-critical finding emitted; not a coverage or safety claim",
+        }
+
     def exceeds_fail_on(self, fail_on: str) -> bool:
         threshold = SEVERITY_FAIL_LEVELS.get(fail_on.lower(), 3)
         return any(f.severity_rank >= threshold for f in self._findings)
@@ -147,6 +170,7 @@ class ScanResults:
             "tool": {"name": "QSHIELD", "version": __version__},
             "summary": self.summary.to_dict(),
             "is_clean": self.is_clean,
+            "assessment": self.assessment,
             "coverage_complete": self.coverage["overall_status"] == "complete",
             "warnings": list(self.warnings),
             "coverage": self.coverage,
