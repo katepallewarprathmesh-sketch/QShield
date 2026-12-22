@@ -222,7 +222,7 @@
                 if (!tqasm)
                     return Promise.reject(httpError(400, "provide 'qasm' source text"));
                 return requireAncilla(tqasm).then(function () {
-                    return Object.assign({}, AI.triage, { note: CANNED_NOTE });
+                    return Object.assign({}, AI.triage, { note: CANNED_NOTE, static_page: true });
                 });
             }
             if (path === '/api/ai/report') {

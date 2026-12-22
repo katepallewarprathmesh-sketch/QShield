@@ -6,8 +6,8 @@
   "files": [
     {
       "path": "assets/workbench.js",
-      "sha256": "cd72664020fbb424b91d34917780acf7783430c53418f290a34cf7835a4e6db5",
-      "bytes": 29593
+      "sha256": "e39e9f1dde1e77085d7dbf66285b9f52c916990948e9f3a1915146c31b3cce0e",
+      "bytes": 30330
     },
     {
       "path": "benchmark.html",
@@ -15,9 +15,9 @@
       "bytes": 7197
     },
     {
-      "path": "bootstrap.8c3cb52d4e55.js",
-      "sha256": "8c3cb52d4e55afb3d2aee2497371137e1975250d69ca8d816a8a3edf08e0776d",
-      "bytes": 14306
+      "path": "bootstrap.a8e8e565cb0e.js",
+      "sha256": "a8e8e565cb0e61d9ce3ba1ee8930699ac850d9daa7df980ab9452663748da521",
+      "bytes": 14325
     },
     {
       "path": "index.html",
@@ -86,12 +86,12 @@
     },
     {
       "path": "vendor/qshield.whl",
-      "sha256": "9a87eaa6e75c357e9a01d3aca94802b5c2f0fff98ed00d4dc330f34e4ea5187b",
-      "bytes": 411685
+      "sha256": "496056be3b9792cd08d0f7d5d10c87141c51950dfff8df5451a1673054d4d8b0",
+      "bytes": 411893
     },
     {
       "path": "workbench.html",
-      "sha256": "3399178fb862168fb9afeed65bc637f91813426a3646cfbf247122946bfe90d4",
+      "sha256": "4258d864c539a269d2f3f0f1fa487a33ad20f020b7905b7b11e8ac9a3e887dbd",
       "bytes": 36535
     }
   ]
