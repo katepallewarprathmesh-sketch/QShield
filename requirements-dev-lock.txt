@@ -6,7 +6,7 @@
 # numpy/scipy wheels are platform-appropriate per resolver; this lock is a known-good snapshot, not ABI-frozen.
 Jinja2==3.1.6
 MarkupSafe==3.0.4
-PyYAML==6.0.4
+PyYAML==6.0.5
 Pygments==2.21.0
 annotated-doc==0.0.6
 annotated-types==0.8.0
