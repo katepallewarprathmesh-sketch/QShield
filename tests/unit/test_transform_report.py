@@ -27,6 +27,13 @@ def test_equivalent_and_not_equivalent_steps_have_digests_and_methods(tmp_path):
     equivalent = build_transform_report(hh, [("cancel-h-pair", identity)])
     step = equivalent["transforms"][0]
     assert equivalent["overall_status"] == "equivalent"
+    assert equivalent["toolchain"]["qshield_version"]
+    assert equivalent["comparison_policy"] == {
+        "prefer_formal": False,
+        "unitary_frobenius_tolerance": 1e-6,
+        "global_phase_ignored": True,
+        "measurement_order": "inconclusive_when_not_preserved_by_ir",
+    }
     assert step["comparison"]["status"] == "equivalent"
     assert step["comparison"]["method"] == "exact_unitary"
     assert step["before"]["circuit_sha256"] != step["after"]["circuit_sha256"]

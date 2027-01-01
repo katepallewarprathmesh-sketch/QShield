@@ -12,6 +12,7 @@ from typing import Any
 
 import numpy as np
 
+from qshield import __version__
 from qshield.core.canonicalization import CANONICALIZATION_SPEC, canonical_circuit_hash_v1
 from qshield.core.parsers.qasm_parser import parse_qasm
 
@@ -175,6 +176,13 @@ def build_transform_report(
         "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
         "canonicalization_spec": CANONICALIZATION_SPEC,
         "overall_status": overall,
+        "toolchain": {"qshield_version": __version__},
+        "comparison_policy": {
+            "prefer_formal": prefer_formal,
+            "unitary_frobenius_tolerance": tolerance,
+            "global_phase_ignored": True,
+            "measurement_order": "inconclusive_when_not_preserved_by_ir",
+        },
         "original": previous_identity if not transforms else transforms[0]["before"],
         "transforms": transforms,
         "limitations": [
