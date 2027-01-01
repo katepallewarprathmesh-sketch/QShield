@@ -624,6 +624,7 @@ def provenance_verify(
 def provenance_release_gate(
     original: Path = typer.Argument(..., exists=True, dir_okay=False, help="Approved pre-transpilation OpenQASM circuit"),
     stage: list[str] = typer.Option([], "--stage", help="Pass output as LABEL=FILE; repeat in pipeline order"),
+    workflow_input: list[str] = typer.Option([], "--workflow-input", help="Bind a classical/config input by digest as LABEL=FILE; repeat as needed"),
     output: Path | None = typer.Option(None, "--output", "-o", help="Write reviewable JSON evidence here"),
     private_key: Path | None = typer.Option(None, "--private-key", help="Optionally sign evidence with Ed25519 or ML-DSA PEM key"),
     formal: bool = typer.Option(False, "--formal", help="Prefer ZX-calculus before bounded exact-unitary checks"),
@@ -644,8 +645,20 @@ def provenance_release_gate(
             console.print(f"[red]Invalid --stage {value!r}; expected LABEL=FILE[/red]")
             raise typer.Exit(code=2)
         stages.append((label, Path(file_text)))
+    workflow_inputs: list[tuple[str, Path]] = []
+    for value in workflow_input:
+        if "=" not in value:
+            console.print(f"[red]Invalid --workflow-input {value!r}; expected LABEL=FILE[/red]")
+            raise typer.Exit(code=2)
+        label, file_text = value.split("=", 1)
+        if not label or not file_text:
+            console.print(f"[red]Invalid --workflow-input {value!r}; expected LABEL=FILE[/red]")
+            raise typer.Exit(code=2)
+        workflow_inputs.append((label, Path(file_text)))
     try:
-        report = build_transform_report(original, stages, tolerance=tolerance, prefer_formal=formal)
+        report = build_transform_report(
+            original, stages, tolerance=tolerance, prefer_formal=formal, workflow_inputs=workflow_inputs
+        )
     except (OSError, TransformReportError) as exc:
         console.print(f"[red]Release gate could not evaluate:[/red] {exc}")
         raise typer.Exit(code=2) from exc
@@ -724,6 +737,7 @@ def provenance_release_verify(
 def provenance_transform_report(
     original: Path = typer.Argument(..., exists=True, dir_okay=False, help="Pre-transpilation OpenQASM circuit"),
     stage: list[str] = typer.Option([], "--stage", help="Pass output as LABEL=FILE; repeat in pipeline order"),
+    workflow_input: list[str] = typer.Option([], "--workflow-input", help="Bind a classical/config input by digest as LABEL=FILE; repeat as needed"),
     tolerance: float = typer.Option(1e-6, "--tolerance", help="Frobenius tolerance for bounded exact-unitary comparison"),
     formal: bool = typer.Option(False, "--formal", help="Try ZX-calculus before exact-unitary fallback"),
     output: Path | None = typer.Option(None, "--output", "-o", help="Write JSON report here (default: stdout)"),
@@ -744,8 +758,21 @@ def provenance_transform_report(
             raise typer.Exit(code=2)
         parsed_stages.append((label, Path(path_text)))
 
+    parsed_inputs: list[tuple[str, Path]] = []
+    for value in workflow_input:
+        if "=" not in value:
+            console.print(f"[red]Invalid --workflow-input {value!r}; expected LABEL=FILE[/red]")
+            raise typer.Exit(code=2)
+        label, path_text = value.split("=", 1)
+        if not label or not path_text:
+            console.print(f"[red]Invalid --workflow-input {value!r}; expected LABEL=FILE[/red]")
+            raise typer.Exit(code=2)
+        parsed_inputs.append((label, Path(path_text)))
+
     try:
-        report = build_transform_report(original, parsed_stages, tolerance=tolerance, prefer_formal=formal)
+        report = build_transform_report(
+            original, parsed_stages, tolerance=tolerance, prefer_formal=formal, workflow_inputs=parsed_inputs
+        )
         rendered = json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
         if output is None:
             typer.echo(rendered, nl=False)
