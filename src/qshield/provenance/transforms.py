@@ -130,23 +130,50 @@ def _decision(before: Any, after: Any, *, tolerance: float, prefer_formal: bool)
     }
 
 
+def _workflow_input_identities(inputs: Sequence[tuple[str, str | Path]]) -> list[dict[str, Any]]:
+    identities: list[dict[str, Any]] = []
+    labels: set[str] = set()
+    for label, source_path in inputs:
+        if not _LABEL_RE.fullmatch(label):
+            raise TransformReportError(f"invalid workflow-input label {label!r}; use 1-64 letters, digits, dot, underscore, or hyphen")
+        if label in labels:
+            raise TransformReportError(f"duplicate workflow-input label: {label}")
+        labels.add(label)
+        path = Path(source_path)
+        if not path.is_file():
+            raise TransformReportError(f"workflow input is not a file: {label}")
+        try:
+            with path.open("rb") as stream:
+                raw = stream.read(16 * 1024 * 1024 + 1)
+        except OSError as exc:
+            raise TransformReportError(f"could not read workflow input {label}: {exc}") from exc
+        if len(raw) > 16 * 1024 * 1024:
+            raise TransformReportError(f"workflow input exceeds the 16 MiB limit: {label}")
+        identities.append({"label": label, "sha256": hashlib.sha256(raw).hexdigest(), "size_bytes": len(raw)})
+    return identities
+
+
 def build_transform_report(
     original_path: str | Path,
     stages: Sequence[tuple[str, str | Path]],
     *,
     tolerance: float = 1e-6,
     prefer_formal: bool = False,
+    workflow_inputs: Sequence[tuple[str, str | Path]] = (),
 ) -> dict[str, Any]:
     """Build an ordered report comparing each user-supplied pipeline stage.
 
     Each stage is a label and a circuit file produced after that pass. QSHIELD
     does not run a transpiler; callers provide the pass outputs they want audited.
+    Optional workflow inputs record only labeled byte digests and sizes; they do
+    not prove the build or runtime consumed those exact inputs.
     """
     if not math.isfinite(tolerance) or tolerance <= 0:
         raise TransformReportError("tolerance must be a finite positive number")
     if not stages:
         raise TransformReportError("at least one --stage LABEL=FILE is required")
 
+    workflow_input_identities = _workflow_input_identities(workflow_inputs)
     original = Path(original_path)
     previous_ir, previous_identity = _identity(original)
     transforms: list[dict[str, Any]] = []
@@ -183,6 +210,7 @@ def build_transform_report(
             "global_phase_ignored": True,
             "measurement_order": "inconclusive_when_not_preserved_by_ir",
         },
+        "workflow_inputs": workflow_input_identities,
         "original": previous_identity if not transforms else transforms[0]["before"],
         "transforms": transforms,
         "limitations": [

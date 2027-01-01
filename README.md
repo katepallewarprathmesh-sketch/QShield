@@ -158,14 +158,15 @@ Compare an approved circuit to ordered transpiler outputs. QShield emits three-v
 
 ```bash
 qshield provenance release-gate approved.qasm \
-  --stage transpile=transpiled.qasm --formal \
+  --stage transpile=transpiled.qasm \
+  --workflow-input parameters=parameters.json --formal \
   --private-key release-key.pem --output release-evidence.json
 qshield provenance release-verify release-evidence.json --public-key release-pub.pem
 ```
 
 A GitHub Actions starter workflow is provided at `ci-templates/github-actions/qshield-release-gate.yml`; it uploads the report even when the gate rejects or defers a change, then enforces the command's exit code. Update its reviewed QShield commit pin and the circuit/stage paths for your build. The starter deliberately does not expose a private signing key; add signing only in a protected release environment with key custody appropriate to your organization.
 
-Signatures bind the report to a key; they do not establish signer identity, run the transpiler, replace human review, or attest provider/hardware execution. The report records `not_reviewed` unless independently reviewed outside this command.
+Optional `--workflow-input LABEL=FILE` entries bind classical parameter/configuration files by digest and size without embedding their contents or paths. This records the supplied inputs; it does not prove a build or runtime consumed them. Signatures bind the report to a key; they do not establish signer identity, run the transpiler, replace human review, or attest provider/hardware execution. The report records `not_reviewed` unless independently reviewed outside this command.
 
 ## Annealer models
 

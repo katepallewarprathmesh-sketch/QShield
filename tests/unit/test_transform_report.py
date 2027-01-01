@@ -68,6 +68,36 @@ def test_pipeline_is_sequential_and_inconclusive_is_not_a_pass(tmp_path):
     assert "reported separately" in report["limitations"][1]
 
 
+def test_workflow_inputs_are_bound_by_digest_without_paths(tmp_path):
+    source = _qasm(tmp_path / "source.qasm", "qreg q[1];\\nh q[0];\\n")
+    same = _qasm(tmp_path / "same.qasm", "qreg q[1];\\nh q[0];\\n")
+    parameters = tmp_path / "parameters.json"
+    parameters.write_text('{"theta": 0.25}', encoding="utf-8")
+    report = build_transform_report(
+        source, [("compile", same)], workflow_inputs=[("parameters", parameters)]
+    )
+    identity = report["workflow_inputs"][0]
+    assert identity["label"] == "parameters"
+    assert identity["sha256"]
+    assert identity["size_bytes"] == parameters.stat().st_size
+    assert str(tmp_path) not in json.dumps(report)
+    parameters.write_text('{"theta": 0.5}', encoding="utf-8")
+    changed = build_transform_report(
+        source, [("compile", same)], workflow_inputs=[("parameters", parameters)]
+    )
+    assert changed["workflow_inputs"][0]["sha256"] != identity["sha256"]
+
+
+def test_workflow_input_rejects_bad_and_duplicate_labels_and_oversized_file(tmp_path):
+    source = _qasm(tmp_path / "source.qasm", "qreg q[1];\\nh q[0];\\n")
+    param = tmp_path / "param"
+    param.write_text("x", encoding="utf-8")
+    with pytest.raises(TransformReportError, match="invalid workflow-input label"):
+        build_transform_report(source, [("pass", source)], workflow_inputs=[("bad label", param)])
+    with pytest.raises(TransformReportError, match="duplicate workflow-input label"):
+        build_transform_report(source, [("pass", source)], workflow_inputs=[("p", param), ("p", param)])
+
+
 def test_invalid_stage_and_tolerance_are_rejected(tmp_path):
     source = _qasm(tmp_path / "source.qasm", "qreg q[1];\nh q[0];\n")
     with pytest.raises(TransformReportError, match="at least one"):

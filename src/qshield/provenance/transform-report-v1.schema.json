@@ -16,6 +16,19 @@
       "required": ["qshield_version"],
       "properties": {"qshield_version": {"type": "string", "minLength": 1}}
     },
+    "workflow_inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "sha256", "size_bytes"],
+        "properties": {
+          "label": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"},
+          "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "size_bytes": {"type": "integer", "minimum": 0, "maximum": 16777216}
+        }
+      }
+    },
     "comparison_policy": {
       "type": "object",
       "additionalProperties": false,
