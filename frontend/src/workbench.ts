@@ -333,14 +333,14 @@ async function aiStatus() {
     const d = await api('/api/ai/status');
     staticAiPage = !!d.static_page;
     if (d.configured) {
-      el.innerHTML = '<span class="pill robust">AI configured</span> <span class="muted">Sarvam AI key and SDK are present on this Workbench server. Verify provider access before relying on cloud actions.</span> <button class="btn secondary" data-action="ai-check">Test connection</button><span id="ai-check-result" class="muted"></span>';
+      el.innerHTML = '<span class="pill robust">AI configured</span> <span class="muted">Groq AI key and SDK are present on this Workbench server. Verify provider access before relying on cloud actions.</span> <button class="btn secondary" data-action="ai-check">Test connection</button><span id="ai-check-result" class="muted"></span>';
     } else if (d.key_present === false) {
       el.innerHTML = '<span class="pill fragile">AI key missing</span> <span class="muted">'
-        + esc(d.reason || 'SARVAM_API_KEY is not set on the Workbench server.')
+        + esc(d.reason || 'GROQ_API_KEY is not set on the Workbench server.')
         + ' ' + esc(d.hint || '') + '</span>';
     } else if (d.key_present && d.sdk_installed === false) {
       el.innerHTML = '<span class="pill fragile">AI SDK missing</span> <span class="muted">'
-        + esc(d.reason || "The 'sarvamai' package is not installed.")
+        + esc(d.reason || "The Groq Python package is not installed.")
         + ' ' + esc(d.hint || '') + '</span>';
     } else {
       el.innerHTML = '<span class="pill fragile">AI unavailable</span> <span class="muted">'
@@ -420,7 +420,7 @@ async function toggleRecord() {
       recBlob = new Blob(recChunks, { type: recMedia.mimeType || 'audio/webm' });
       stream.getTracks().forEach(t => t.stop());
       $('#rec-stop').disabled = true; $('#rec-btn').disabled = false; $('#rec-send').disabled = false;
-      $('#rec-status').textContent = 'recorded ' + Math.round(recBlob.size / 1024) + ' KB — click Transcribe to send to Sarvam AI';
+      $('#rec-status').textContent = 'recorded ' + Math.round(recBlob.size / 1024) + ' KB — click Transcribe to send to Groq AI';
     };
     recMedia.start();
     $('#rec-btn').disabled = true; $('#rec-stop').disabled = false; $('#rec-send').disabled = true;

@@ -34,6 +34,7 @@ Optional extras, only if you need them:
 | `qshield[formal]` | PyZX and Z3 verification |
 | `qshield[plugins]` | Sandboxed detector plugins |
 | `qshield[pqc-signatures]` | NIST ML-DSA signatures (cryptography 48+) |
+| `qshield[groq-ai]` | Optional server-side Groq assistance for triage, translation and voice |
 
 Python 3.10 or later.
 
@@ -134,7 +135,7 @@ In this run, all **108/108 golden controls passed**. Of 1,563 unique infected va
 
 ## Workbench
 
-`qshield ui` opens a local web page. Pick a circuit file, click **Scan**, read the results. Nothing is uploaded.
+`qshield ui` opens a local web page. Pick a circuit file, click **Scan**, read the results. Core analysis stays local; optional AI actions send only the relevant text or finding summary to Groq when explicitly invoked. Install `qshield[groq-ai]` and configure `GROQ_API_KEY` on the server to enable them.
 
 ## Run-time protection
 

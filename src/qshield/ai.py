@@ -1,12 +1,8 @@
-"""Optional AI assistance via Sarvam AI (cloud).
+"""Optional server-side AI assistance via Groq.
 
-A companion to the offline core: this module runs only when you invoke
-`qshield ai ...` explicitly. Findings (not the raw circuit source) are sent to
-Sarvam AI's cloud API, and the reply gives a plain-English lead for human
-review that complements QSHIELD's evidence.
-
-Requires: pip install 'qshield[sarvam-ai]'  and  SARVAM_API_KEY in the environment or a
-gitignored .env file.
+Only compact finding summaries are sent for triage. Raw circuits stay local
+except when a user explicitly invokes translation on a generated text report.
+The API credential is read server-side from GROQ_API_KEY or a gitignored .env.
 """
 
 from __future__ import annotations
@@ -16,45 +12,49 @@ import os
 from pathlib import Path
 from typing import Any
 
-CHAT_MODEL = "sarvam-105b-conversations"
-STT_MODEL = "saaras:v4"
-TTS_MODEL = "bulbul:v4-flash"
-TRANSLATE_MODEL = "sarvam-translate:v1"
-DEFAULT_SPEAKER = "simran_en_customer"
-
-_DISCLAIMER = "AI-assisted review (Sarvam AI, cloud) — a plain-English companion to the QSHIELD evidence."
+CHAT_MODEL = os.environ.get("QSHIELD_GROQ_CHAT_MODEL", "openai/gpt-oss-20b")
+STT_MODEL = "whisper-large-v3-turbo"
+TTS_MODEL = "canopylabs/orpheus-v1-english"
+DEFAULT_SPEAKER = "hannah"
+_DISCLAIMER = "AI-assisted review via Groq cloud. Advisory only; verify against QSHIELD evidence."
 
 
-class SarvamUnavailable(RuntimeError):
-    pass
+class GroqUnavailable(RuntimeError):
+    """Groq is not configured or returned unusable output."""
 
 
 def _load_dotenv(path: Path) -> None:
     if not path.exists():
         return
-    for raw in path.read_text().splitlines():
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return
+    for raw in lines:
         line = raw.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
-        k, v = line.split("=", 1)
-        os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
 
 
-def _client():
+def _load_credentials() -> str:
     repo_root = Path(__file__).resolve().parents[2]
     _load_dotenv(Path.cwd() / ".env")
     _load_dotenv(repo_root / ".env")
-    key = os.environ.get("SARVAM_API_KEY")
+    key = os.environ.get("GROQ_API_KEY", "").strip()
     if not key:
-        raise SarvamUnavailable(
-            "SARVAM_API_KEY is not set. Add it to .env (gitignored) or export it. "
-            "Get a key at https://indus.sarvam.ai/key-management"
-        )
+        raise GroqUnavailable("GROQ_API_KEY is not set on the Workbench server; configure it server-side and restart.")
+    return key
+
+
+def _client():
+    key = _load_credentials()
     try:
-        from sarvamai import SarvamAI
+        from groq import Groq
     except ImportError as exc:
-        raise SarvamUnavailable("Sarvam AI support is required: pip install 'qshield[sarvam-ai]'") from exc
-    return SarvamAI(api_subscription_key=key)
+        raise GroqUnavailable("Groq support is not installed; install 'qshield[groq-ai]'.") from exc
+    return Groq(api_key=key)
 
 
 def _payload(results, circuit_name: str) -> dict:
@@ -77,79 +77,61 @@ def _payload(results, circuit_name: str) -> dict:
     s = results.summary
     return {
         "circuit": circuit_name,
-        "summary": {
-            "total": s.total,
-            "critical": s.critical,
-            "high": s.high,
-            "medium": s.medium,
-            "low": s.low,
-            "info": s.info,
-        },
+        "summary": {"total": s.total, "critical": s.critical, "high": s.high,
+                    "medium": s.medium, "low": s.low, "info": s.info},
         "findings": findings,
     }
 
 
 def scan_findings(path: Path) -> dict:
-    """Run the local static + supply-chain analyzer and return a compact payload."""
     from qshield.scanner import Scanner
 
-    sc = Scanner(config="default")
-    sc.add_circuit(str(path), name=path.stem)
-    results = sc.run(analyses=["static", "supply_chain"])
-    return _payload(results, path.name)
+    scanner = Scanner(config="default")
+    scanner.add_circuit(str(path), name=path.stem)
+    return _payload(scanner.run(analyses=["static", "supply_chain"]), path.name)
 
 
 def scan_findings_ir(ir, name: str = "workbench") -> dict:
-    """Same payload, from an already-parsed CircuitIR (e.g. in-memory Workbench uploads)."""
     from qshield.scanner import Scanner
 
-    sc = Scanner(config="default", parallel=False)
-    sc.add_circuit(ir)
-    results = sc.run(analyses=["static"])
-    return _payload(results, name)
+    scanner = Scanner(config="default", parallel=False)
+    scanner.add_circuit(ir)
+    return _payload(scanner.run(analyses=["static"]), name)
 
 
 def _has_key() -> bool:
-    """True if a SARVAM_API_KEY is discoverable (env or gitignored .env). Never reveals it."""
-    repo_root = Path(__file__).resolve().parents[2]
-    _load_dotenv(Path.cwd() / ".env")
-    _load_dotenv(repo_root / ".env")
-    return bool(os.environ.get("SARVAM_API_KEY"))
+    try:
+        _load_credentials()
+    except GroqUnavailable:
+        return False
+    return True
 
 
 def _has_sdk() -> bool:
     from importlib.util import find_spec
 
     try:
-        return find_spec("sarvamai") is not None
+        return find_spec("groq") is not None
     except (ImportError, ValueError):
         return False
 
 
 def configured() -> bool:
-    """True only when AI actions can actually run: key present and SDK importable."""
     return _has_key() and _has_sdk()
 
 
 def readiness() -> dict[str, Any]:
-    """Explain AI availability so the UI can show the real reason, never the key itself."""
     has_key, has_sdk = _has_key(), _has_sdk()
     if not has_key:
-        reason = "SARVAM_API_KEY is not set on the Workbench server."
-        hint = "Export SARVAM_API_KEY, or add it to a .env file next to the project."
+        reason = "GROQ_API_KEY is not set on the Workbench server."
+        hint = "Set GROQ_API_KEY in the server environment or a gitignored .env file, then restart."
     elif not has_sdk:
-        reason = "SARVAM_API_KEY is set but the 'sarvamai' package is not installed."
-        hint = "Install AI support with pip install 'qshield[sarvam-ai]', then restart the Workbench."
+        reason = "The Groq Python SDK is not installed."
+        hint = "Install AI support with pip install 'qshield[groq-ai]', then restart."
     else:
-        reason = ""
-        hint = ""
-    return {
-        "configured": has_key and has_sdk,
-        "key_present": has_key,
-        "sdk_installed": has_sdk,
-        "reason": reason,
-        "hint": hint,
-    }
+        reason = hint = ""
+    return {"configured": has_key and has_sdk, "key_present": has_key,
+            "sdk_installed": has_sdk, "reason": reason, "hint": hint}
 
 
 def disclaimer() -> str:
@@ -157,62 +139,61 @@ def disclaimer() -> str:
 
 
 def test_connection() -> dict[str, Any]:
-    """Verify the configured credential and chat model with a minimal request."""
-    response = _client().chat.completions(
-        model=CHAT_MODEL,
-        messages=[{"role": "user", "content": "Reply with OK."}],
+    response = _client().chat.completions.create(
+        model=CHAT_MODEL, messages=[{"role": "user", "content": "Reply with OK."}],
+        max_completion_tokens=16, temperature=0,
     )
     content = response.choices[0].message.content if response.choices else None
     if not content:
-        raise SarvamUnavailable("The AI provider returned an empty response")
+        raise GroqUnavailable("Groq returned an empty response; verify model access.")
     return {"ok": True, "model": CHAT_MODEL}
 
 
-def triage(payload: dict) -> str:
-    client = _client()
-    system = (
-        "You are an auditor's assistant for quantum-circuit supply-chain security. "
-        "You receive structured static-analysis findings (not the raw circuit). "
-        "For each finding give: (1) what it means in plain English, "
-        "(2) whether it is likely a true positive or deserves a second look — and why, "
-        "(3) priority order for remediation. Then give one overall disposition: "
-        "BLOCK / REVIEW / TRACK. Be explicit about uncertainty and frame your "
-        "output as leads that complement the QSHIELD evidence."
-    )
-    response = client.chat.completions(
+def _chat(system: str, user: str, *, max_tokens: int = 1200) -> str:
+    response = _client().chat.completions.create(
         model=CHAT_MODEL,
-        messages=[
-            {"role": "system", "content": system},
-            {"role": "user", "content": json.dumps(payload, indent=2)},
-        ],
+        messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+        max_completion_tokens=max_tokens,
+        temperature=0.2,
     )
-    return response.choices[0].message.content
+    content = response.choices[0].message.content if response.choices else None
+    if not content:
+        raise GroqUnavailable("Groq returned an empty response.")
+    return content.strip()
 
 
-def tts_bytes(text: str, language_code: str = "hi-IN", speaker: str = DEFAULT_SPEAKER) -> bytes:
-    """Synthesize speech in memory; returns audio bytes."""
-    import base64
-
-    client = _client()
-    audio = client.text_to_speech.convert(
-        text=text, language_code=language_code, model=TTS_MODEL, speaker=speaker
+def triage(payload: dict) -> str:
+    system = (
+        "You assist a human auditor reviewing quantum-circuit security findings. "
+        "Use only the structured evidence provided; do not invent circuit behavior. "
+        "Explain each finding, state uncertainty and what needs verification, prioritize remediation, "
+        "and end with BLOCK / REVIEW / TRACK as advisory language, never a safety verdict."
     )
-    data = getattr(audio, "audios", None)
-    if not data:
-        raise SarvamUnavailable("Sarvam TTS returned no audio payload")
-    return base64.b64decode("".join(data))
+    return _chat(system, json.dumps(payload, ensure_ascii=False, indent=2))
+
+
+def tts_bytes(text: str, language_code: str = "en-US", speaker: str = DEFAULT_SPEAKER) -> bytes:
+    if not language_code.lower().startswith("en"):
+        raise GroqUnavailable("Groq speech synthesis currently supports English here; use browser speech for other languages.")
+    response = _client().audio.speech.create(
+        model=TTS_MODEL, voice=speaker, input=text, response_format="wav",
+    )
+    return response.read()
 
 
 def stt_bytes(data: bytes, mode: str = "transcribe") -> str:
-    """Transcribe audio bytes; no temp files."""
+    if mode not in ("transcribe", "translate"):
+        raise GroqUnavailable("Groq speech input supports transcribe or translate mode.")
     import io
 
     client = _client()
-    response = client.speech_to_text.transcribe(file=io.BytesIO(data), model=STT_MODEL, mode=mode)
-    return response.transcript
+    upload = ("recording.webm", io.BytesIO(data), "audio/webm")
+    endpoint = client.audio.transcriptions if mode == "transcribe" else client.audio.translations
+    response = endpoint.create(file=upload, model=STT_MODEL, response_format="text")
+    return response if isinstance(response, str) else str(response.text)
 
 
-def speak(text: str, out: Path, language_code: str = "hi-IN", speaker: str = DEFAULT_SPEAKER) -> Path:
+def speak(text: str, out: Path, language_code: str = "en-US", speaker: str = DEFAULT_SPEAKER) -> Path:
     out.write_bytes(tts_bytes(text, language_code=language_code, speaker=speaker))
     return out
 
@@ -221,29 +202,26 @@ def listen(path: Path, mode: str = "transcribe") -> str:
     return stt_bytes(path.read_bytes(), mode=mode)
 
 
-def translate(text: str, target_language_code: str, source_language_code: str = "en-IN") -> str:
-    client = _client()
-    response = client.text.translate(
-        input=text,
-        source_language_code=source_language_code,
-        target_language_code=target_language_code,
-        model=TRANSLATE_MODEL,
-        mode="formal",
+def translate(text: str, target_language_code: str, source_language_code: str = "en") -> str:
+    return _chat(
+        "Translate the supplied audit report faithfully. Preserve identifiers, numbers, severity labels, "
+        "code, and line breaks. Do not add explanations or change the security meaning. Return only the translation.",
+        f"Translate from {source_language_code} to {target_language_code}:\n\n{text}",
+        max_tokens=1800,
     )
-    return getattr(response, "translated_text", None) or getattr(response, "translation", None) or str(response)
 
 
 def english_report(payload: dict) -> str:
-    s = payload["summary"]
+    summary = payload["summary"]
     lines = [
         f"QSHIELD audit report for {payload['circuit']}.",
-        f"Findings: {s['total']} total — {s['critical']} critical, {s['high']} high, "
-        f"{s['medium']} medium, {s['low']} low, {s['info']} info.",
+        f"Findings: {summary['total']} total — {summary['critical']} critical, {summary['high']} high, "
+        f"{summary['medium']} medium, {summary['low']} low, {summary['info']} info.",
     ]
-    for f in payload["findings"][:10]:
+    for finding in payload["findings"][:10]:
         lines.append(
-            f"[{f['severity'].upper()}] {f['threat_type']} — {f['title']} (confidence {f['confidence']:.2f}). "
-            f"Remediation: {f['remediation']}"
+            f"[{finding['severity'].upper()}] {finding['threat_type']} — {finding['title']} "
+            f"(confidence {finding['confidence']:.2f}). Remediation: {finding['remediation']}"
         )
     lines.append("Evidence from static analysis, ready for human review.")
     return "\n".join(lines)

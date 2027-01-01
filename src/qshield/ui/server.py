@@ -6,7 +6,7 @@ Security properties (by construction, not configuration):
 * parse-only: QASM is analyzed as data and uploaded content is never executed
 * 8 MiB request body cap; JSON in / JSON out; no shell, no filesystem writes
 * local analysis: outbound calls go only to the opt-in `/api/ai/*` endpoints,
-  which invoke Sarvam AI (cloud) and send finding summaries
+  which invoke Groq (cloud) with only the user-requested text or finding summaries
 """
 
 from __future__ import annotations
@@ -72,7 +72,7 @@ def _ai_upstream_error(exc: Exception) -> str:
         return f"AI provider is temporarily unavailable (HTTP {status}). Retry later."
     if type(exc).__name__ == "APIConnectionError":
         return "Could not connect to the AI provider. Check server network access and retry."
-    if type(exc).__name__ == "SarvamUnavailable":
+    if type(exc).__name__ == "GroqUnavailable":
         return "AI is not configured on this Workbench server. Check the AI status panel."
     return f"AI provider request failed{f' (HTTP {status})' if isinstance(status, int) else ''}. Retry or check server-side AI configuration."
 
@@ -343,7 +343,7 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
                     raise PolicyError("text too long — 1500 characters max")
                 from qshield import ai as qai
 
-                lang = str(body.get("language_code", "hi-IN"))
+                lang = str(body.get("language_code", "en-US"))
                 speaker = str(body.get("speaker", qai.DEFAULT_SPEAKER))
                 audio = qai.tts_bytes(text, language_code=lang, speaker=speaker)
                 self._send(200, audio, "audio/wav")
@@ -420,7 +420,7 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
             # Parser and request validation errors are client mistakes, not server faults.
             self._json(400, {"error": f"invalid input: {exc}"})
         except Exception as exc:  # Keep provider response bodies and request details server-side.
-            if type(exc).__name__ in ("SarvamUnavailable", "APIError", "APIConnectionError", "RateLimitError"):
+            if type(exc).__name__ in ("GroqUnavailable", "APIError", "APIStatusError", "APIConnectionError", "RateLimitError"):
                 self._json(503, {"error": _ai_upstream_error(exc)})
             else:
                 self._json(500, {"error": f"{type(exc).__name__}: request failed"})

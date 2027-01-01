@@ -13,10 +13,10 @@ policy scoring, overview, policies — executes locally in the visitor's tab.
   - the 417-circuit bundled corpus ships as vendor/fixtures.zip so Policy
     Studio scoring runs on the real corpus in-browser
 
-AI Triage stays honest: a static page cannot hold a Sarvam API key, so the AI
-endpoints return precomputed outputs of the real engine + Sarvam AI on the
-bundled ancilla fixture — always labeled as such in the UI — or a clear error
-for anything else.
+AI Triage stays honest: a static page cannot hold a Groq API key, so its AI
+endpoints return labeled precomputed sample text for the bundled ancilla
+fixture or a clear error for anything else. Live Groq AI runs server-side in
+the local Workbench.
 
 Download integrity: the Pyodide core files are pinned by SHA256 below; the
 package wheels are verified against the pinned pyodide-lock.json (itself one

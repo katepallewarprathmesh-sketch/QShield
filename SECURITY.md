@@ -61,9 +61,9 @@ proof-of-concept payloads, or circuit IP in it.
   the field (these are openly tracked as limitations; file a regular issue
   with the corpus/circuit).
 - Vulnerabilities in **third-party dependencies** — please report upstream;
-  we will bump pinned versions promptly. The optional `sarvamai` cloud path
-  sends finding *summaries* to Sarvam — Sarvam's own service is out of scope
-  here; QSHIELD key handling is in scope.
+  we will bump pinned versions promptly. The optional Groq cloud path sends
+  finding summaries for triage and is opt-in; Groq's own service is out of
+  scope here, while QSHIELD key handling and data minimization are in scope.
 - Findings that require attacker control of your own machine, CI secrets, or
   repository settings.
 - "QSHIELD didn't prove my circuit safe" — it never claims that; findings
