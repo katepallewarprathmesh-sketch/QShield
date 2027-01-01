@@ -20,7 +20,7 @@ mdurl==0.1.2
 mypy==2.4.1
 mypy_extensions==1.2.0
 numpy==2.5.4
-packaging==26.3
+packaging==26.4
 pathspec==1.1.1
 pluggy==1.7.0
 pydantic==2.14.4
