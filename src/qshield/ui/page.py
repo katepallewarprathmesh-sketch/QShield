@@ -355,18 +355,18 @@ measure q -> c;</textarea>
           <button class="btn" data-action="ai-triage">Explain with AI</button>
           <button class="btn secondary" data-action="load-ai-example">Load ancilla-leakage example</button>
         </div>
-        <p class="muted" style="margin-top:10px">Model: sarvam-105b-conversations.</p>
+        <p class="muted" style="margin-top:10px">Model: openai/gpt-oss-20b.</p>
       </div>
       <div class="card"><h3>AI reply</h3><div id="ai-out" class="muted">The triage reply will appear here — plain English, per-finding disposition, and an overall BLOCK / REVIEW / TRACK recommendation.</div></div>
     </div>
 
     <div class="cols-2 grid" style="margin-top:14px">
       <div class="card">
-        <h3>Speak <span class="pill medium" style="vertical-align:2px">Bulbul · cloud</span></h3>
+        <h3>Speak <span class="pill medium" style="vertical-align:2px">Groq Orpheus · English</span></h3>
         <label class="small" for="tts-text">Text to speak</label>
         <textarea id="tts-text" spellcheck="false" style="min-height:110px" placeholder="Type what QSHIELD should say, or use “Speak this reply” after a triage…"></textarea>
         <label class="small" for="tts-lang">Language</label>
-        <select id="tts-lang"><option value="hi-IN">Hindi (hi-IN)</option><option value="en-IN">English - India (en-IN)</option><option value="mr-IN">Marathi (mr-IN)</option><option value="ta-IN">Tamil (ta-IN)</option><option value="te-IN">Telugu (te-IN)</option><option value="bn-IN">Bengali (bn-IN)</option><option value="gu-IN">Gujarati (gu-IN)</option><option value="kn-IN">Kannada (kn-IN)</option><option value="ml-IN">Malayalam (ml-IN)</option></select>
+        <select id="tts-lang"><option value="en-US">English</option></select>
         <div class="row">
           <button class="btn" data-action="speak">Synthesize</button>
           <label class="muted" style="font-size:11.5px; display:flex; gap:6px; align-items:center"><input type="checkbox" id="tts-auto" checked /> auto-play</label>
@@ -375,7 +375,7 @@ measure q -> c;</textarea>
         <div id="tts-out" class="muted" style="margin-top:8px"></div>
       </div>
       <div class="card">
-        <h3>Listen <span class="pill medium" style="vertical-align:2px">Saaras · cloud</span></h3>
+        <h3>Listen <span class="pill medium" style="vertical-align:2px">Groq Whisper · cloud</span></h3>
         <p class="muted" style="margin-top:0">Record with your microphone, then request a transcript.</p>
         <div class="row">
           <button class="btn" id="rec-btn" data-action="record-start">● Record</button>
@@ -389,8 +389,8 @@ measure q -> c;</textarea>
     </div>
 
       <div class="card" style="margin-top:14px">
-        <h3>Audit report in your language <span class="pill medium" style="vertical-align:2px">Sarvam-Translate · cloud</span></h3>
-        <p class="muted" style="margin-top:0">A short factual report of the scan (counts, findings, remediation) — machine-translated with Sarvam-Translate (formal mode). Translations can err; the English original is shown alongside for review.</p>
+        <h3>Audit report in your language <span class="pill medium" style="vertical-align:2px">Groq translation · cloud</span></h3>
+        <p class="muted" style="margin-top:0">A short factual report of the scan (counts, findings, remediation) — translated with a Groq chat model. Translations can err; the English original is shown alongside for review.</p>
         <label class="small" for="rep-lang">Target language</label>
         <select id="rep-lang"><option value="hi-IN">Hindi (hi-IN)</option><option value="mr-IN">Marathi (mr-IN)</option><option value="ta-IN">Tamil (ta-IN)</option><option value="te-IN">Telugu (te-IN)</option><option value="bn-IN">Bengali (bn-IN)</option><option value="gu-IN">Gujarati (gu-IN)</option><option value="kn-IN">Kannada (kn-IN)</option><option value="ml-IN">Malayalam (ml-IN)</option><option value="en-IN">English - India (en-IN)</option></select>
         <div class="row"><button class="btn" data-action="localized-report">Render report (uses the circuit above)</button><button class="btn secondary" data-action="copy-report">Copy translated</button></div>

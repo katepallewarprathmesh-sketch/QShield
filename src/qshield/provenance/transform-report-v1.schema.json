@@ -10,6 +10,36 @@
     "created_utc": {"type": "string", "format": "date-time", "pattern": "Z$"},
     "canonicalization_spec": {"const": "qshield-circuit-c14n-v1"},
     "overall_status": {"enum": ["equivalent", "not_equivalent", "inconclusive"]},
+    "toolchain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["qshield_version"],
+      "properties": {"qshield_version": {"type": "string", "minLength": 1}}
+    },
+    "workflow_inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "sha256", "size_bytes"],
+        "properties": {
+          "label": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"},
+          "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "size_bytes": {"type": "integer", "minimum": 0, "maximum": 16777216}
+        }
+      }
+    },
+    "comparison_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["prefer_formal", "unitary_frobenius_tolerance", "global_phase_ignored", "measurement_order"],
+      "properties": {
+        "prefer_formal": {"type": "boolean"},
+        "unitary_frobenius_tolerance": {"type": "number", "exclusiveMinimum": 0},
+        "global_phase_ignored": {"const": true},
+        "measurement_order": {"const": "inconclusive_when_not_preserved_by_ir"}
+      }
+    },
     "original": {"$ref": "#/$defs/identity"},
     "transforms": {
       "type": "array",

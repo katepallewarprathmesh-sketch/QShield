@@ -60,7 +60,7 @@ def test_static_page_ai_status_names_the_real_cause():
     for path in (repo / "frontend" / "src" / "bootstrap.ts", repo / "scripts" / "site" / "bootstrap.js"):
         text = path.read_text(encoding="utf-8")
         assert "static_page: true" in text, f"{path} must mark the static page explicitly"
-        assert "cannot hold a Sarvam key" in text or "cannot hold a Sarvam key" in text.replace("'", "")
+        assert "cannot hold a Groq key" in text or "cannot hold a Groq key" in text.replace("'", "")
         assert "key_present" in text
         assert "pip install -e . && qshield ui" in text
 

@@ -73,7 +73,10 @@ def _apply_gate(state: np.ndarray, mat: np.ndarray, qubits: list[int], n: int) -
     flat = tensor.reshape(1 << k, -1)
     result = mat @ flat
     tensor = result.reshape([2] * k + [2] * len(rest))
-    inverse = np.argsort(perm)
+    # NumPy's typing exposes argsort's result as an ndarray, while transpose
+    # expects a concrete sequence of axis indices. Materialize the permutation
+    # to keep the call type-safe across supported NumPy releases.
+    inverse = [int(axis) for axis in np.argsort(perm)]
     return np.transpose(tensor, inverse).reshape(-1)
 
 

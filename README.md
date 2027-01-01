@@ -34,6 +34,7 @@ Optional extras, only if you need them:
 | `qshield[formal]` | PyZX and Z3 verification |
 | `qshield[plugins]` | Sandboxed detector plugins |
 | `qshield[pqc-signatures]` | NIST ML-DSA signatures (cryptography 48+) |
+| `qshield[groq-ai]` | Optional server-side Groq assistance for triage, translation and voice |
 
 Python 3.10 or later.
 
@@ -134,7 +135,7 @@ In this run, all **108/108 golden controls passed**. Of 1,563 unique infected va
 
 ## Workbench
 
-`qshield ui` opens a local web page. Pick a circuit file, click **Scan**, read the results. Nothing is uploaded.
+`qshield ui` opens a local web page. Pick a circuit file, click **Scan**, read the results. Core analysis stays local; optional AI actions send only the relevant text or finding summary to Groq when explicitly invoked. Install `qshield[groq-ai]` and configure `GROQ_API_KEY` on the server to enable them.
 
 ## Run-time protection
 
@@ -157,14 +158,15 @@ Compare an approved circuit to ordered transpiler outputs. QShield emits three-v
 
 ```bash
 qshield provenance release-gate approved.qasm \
-  --stage transpile=transpiled.qasm --formal \
+  --stage transpile=transpiled.qasm \
+  --workflow-input parameters=parameters.json --formal \
   --private-key release-key.pem --output release-evidence.json
 qshield provenance release-verify release-evidence.json --public-key release-pub.pem
 ```
 
 A GitHub Actions starter workflow is provided at `ci-templates/github-actions/qshield-release-gate.yml`; it uploads the report even when the gate rejects or defers a change, then enforces the command's exit code. Update its reviewed QShield commit pin and the circuit/stage paths for your build. The starter deliberately does not expose a private signing key; add signing only in a protected release environment with key custody appropriate to your organization.
 
-Signatures bind the report to a key; they do not establish signer identity, run the transpiler, replace human review, or attest provider/hardware execution. The report records `not_reviewed` unless independently reviewed outside this command.
+Optional `--workflow-input LABEL=FILE` entries bind classical parameter/configuration files by digest and size without embedding their contents or paths. This records the supplied inputs; it does not prove a build or runtime consumed them. Signatures bind the report to a key; they do not establish signer identity, run the transpiler, replace human review, or attest provider/hardware execution. The report records `not_reviewed` unless independently reviewed outside this command.
 
 ## Annealer models
 

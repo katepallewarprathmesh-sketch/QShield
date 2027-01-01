@@ -624,6 +624,7 @@ def provenance_verify(
 def provenance_release_gate(
     original: Path = typer.Argument(..., exists=True, dir_okay=False, help="Approved pre-transpilation OpenQASM circuit"),
     stage: list[str] = typer.Option([], "--stage", help="Pass output as LABEL=FILE; repeat in pipeline order"),
+    workflow_input: list[str] = typer.Option([], "--workflow-input", help="Bind a classical/config input by digest as LABEL=FILE; repeat as needed"),
     output: Path | None = typer.Option(None, "--output", "-o", help="Write reviewable JSON evidence here"),
     private_key: Path | None = typer.Option(None, "--private-key", help="Optionally sign evidence with Ed25519 or ML-DSA PEM key"),
     formal: bool = typer.Option(False, "--formal", help="Prefer ZX-calculus before bounded exact-unitary checks"),
@@ -644,8 +645,20 @@ def provenance_release_gate(
             console.print(f"[red]Invalid --stage {value!r}; expected LABEL=FILE[/red]")
             raise typer.Exit(code=2)
         stages.append((label, Path(file_text)))
+    workflow_inputs: list[tuple[str, Path]] = []
+    for value in workflow_input:
+        if "=" not in value:
+            console.print(f"[red]Invalid --workflow-input {value!r}; expected LABEL=FILE[/red]")
+            raise typer.Exit(code=2)
+        label, file_text = value.split("=", 1)
+        if not label or not file_text:
+            console.print(f"[red]Invalid --workflow-input {value!r}; expected LABEL=FILE[/red]")
+            raise typer.Exit(code=2)
+        workflow_inputs.append((label, Path(file_text)))
     try:
-        report = build_transform_report(original, stages, tolerance=tolerance, prefer_formal=formal)
+        report = build_transform_report(
+            original, stages, tolerance=tolerance, prefer_formal=formal, workflow_inputs=workflow_inputs
+        )
     except (OSError, TransformReportError) as exc:
         console.print(f"[red]Release gate could not evaluate:[/red] {exc}")
         raise typer.Exit(code=2) from exc
@@ -724,6 +737,7 @@ def provenance_release_verify(
 def provenance_transform_report(
     original: Path = typer.Argument(..., exists=True, dir_okay=False, help="Pre-transpilation OpenQASM circuit"),
     stage: list[str] = typer.Option([], "--stage", help="Pass output as LABEL=FILE; repeat in pipeline order"),
+    workflow_input: list[str] = typer.Option([], "--workflow-input", help="Bind a classical/config input by digest as LABEL=FILE; repeat as needed"),
     tolerance: float = typer.Option(1e-6, "--tolerance", help="Frobenius tolerance for bounded exact-unitary comparison"),
     formal: bool = typer.Option(False, "--formal", help="Try ZX-calculus before exact-unitary fallback"),
     output: Path | None = typer.Option(None, "--output", "-o", help="Write JSON report here (default: stdout)"),
@@ -744,8 +758,21 @@ def provenance_transform_report(
             raise typer.Exit(code=2)
         parsed_stages.append((label, Path(path_text)))
 
+    parsed_inputs: list[tuple[str, Path]] = []
+    for value in workflow_input:
+        if "=" not in value:
+            console.print(f"[red]Invalid --workflow-input {value!r}; expected LABEL=FILE[/red]")
+            raise typer.Exit(code=2)
+        label, path_text = value.split("=", 1)
+        if not label or not path_text:
+            console.print(f"[red]Invalid --workflow-input {value!r}; expected LABEL=FILE[/red]")
+            raise typer.Exit(code=2)
+        parsed_inputs.append((label, Path(path_text)))
+
     try:
-        report = build_transform_report(original, parsed_stages, tolerance=tolerance, prefer_formal=formal)
+        report = build_transform_report(
+            original, parsed_stages, tolerance=tolerance, prefer_formal=formal, workflow_inputs=parsed_inputs
+        )
         rendered = json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
         if output is None:
             typer.echo(rendered, nl=False)
@@ -767,22 +794,22 @@ def provenance_transform_report(
     console.print("[green]Transformation report: EQUIVALENT[/green]")
 
 # ==================================================================
-# ai (optional Sarvam AI cloud integration)
+# ai (optional Groq cloud integration)
 # ==================================================================
 ai_app = typer.Typer(
-    help="AI-powered finding explanations and remediation prioritization via Sarvam AI cloud. Sends finding data to api.sarvam.ai. Requires pip install 'qshield[sarvam-ai]' and SARVAM_API_KEY."
+    help="AI-powered finding explanations and remediation prioritization via Groq cloud. Sends finding summaries to Groq's cloud API. Requires pip install 'qshield[groq-ai]' and GROQ_API_KEY."
 )
 app.add_typer(ai_app, name="ai")
 
-_AI_DISCLAIMER = "[dim]AI-assisted review via Sarvam AI cloud. Use alongside QSHIELD findings.[/dim]"
+_AI_DISCLAIMER = "[dim]AI-assisted review via Groq cloud. Use alongside QSHIELD findings.[/dim]"
 
 
 @ai_app.command("triage")
 def ai_triage(
     circuit: Path = typer.Argument(..., help="Circuit file (.qasm) to analyze", exists=True),
-    speak: Path | None = typer.Option(None, "--speak", help="Also synthesize the triage with Bulbul TTS and save to this .wav file"),
-    language: str = typer.Option("hi-IN", "--lang", help="TTS language code for --speak"),
-    speaker: str = typer.Option("simran_en_customer", "--speaker", help="Bulbul speaker id for --speak"),
+    speak: Path | None = typer.Option(None, "--speak", help="Also synthesize the triage in English and save to this .wav file"),
+    language: str = typer.Option("en-US", "--lang", help="English TTS language code for --speak"),
+    speaker: str = typer.Option("hannah", "--speaker", help="Groq Orpheus English voice"),
 ) -> None:
     """Explain QSHIELD findings in plain English and prioritize remediation."""
     from qshield import ai as qai
@@ -790,9 +817,9 @@ def ai_triage(
     try:
         payload = qai.scan_findings(circuit)
         console.print(_AI_DISCLAIMER)
-        console.print(f"[dim]Sending {len(payload['findings'])} finding(s) summary to Sarvam AI (raw circuit is NOT sent)…[/dim]")
+        console.print(f"[dim]Sending {len(payload['findings'])} finding(s) summary to Groq AI (raw circuit is NOT sent)…[/dim]")
         reply = qai.triage(payload)
-    except qai.SarvamUnavailable as exc:
+    except qai.GroqUnavailable as exc:
         console.print(f"[red]{exc}[/red]")
         raise typer.Exit(code=2) from exc
     console.rule("[bold]QSHIELD AI Triage[/bold]")
@@ -810,15 +837,15 @@ def ai_triage(
 def ai_speak(
     text: str = typer.Argument(..., help="Text to synthesize"),
     out: Path = typer.Option(Path("qshield-speech.wav"), "--out", "-o", help="Output audio file"),
-    language: str = typer.Option("hi-IN", "--lang", help="Language code (e.g. hi-IN, en-IN, ta-IN)"),
-    speaker: str = typer.Option("simran_en_customer", "--speaker", help="Bulbul speaker id"),
+    language: str = typer.Option("en-US", "--lang", help="English language code (en-US)"),
+    speaker: str = typer.Option("hannah", "--speaker", help="Groq Orpheus English voice"),
 ) -> None:
-    """Text to speech via Bulbul (cloud). Saves an audio file."""
+    """Text to speech via Groq Orpheus (English). Saves an audio file."""
     from qshield import ai as qai
 
     try:
         path = qai.speak(text, out, language_code=language, speaker=speaker)
-    except qai.SarvamUnavailable as exc:
+    except qai.GroqUnavailable as exc:
         console.print(f"[red]{exc}[/red]")
         raise typer.Exit(code=2) from exc
     console.print(f"[green]Saved {path}[/green]")
@@ -829,12 +856,12 @@ def ai_listen(
     audio: Path = typer.Argument(..., help="Audio file to transcribe (.wav etc.)", exists=True),
     mode: str = typer.Option("transcribe", "--mode", help="transcribe|translate|verbatim|translit|codemix"),
 ) -> None:
-    """Speech to text via Saaras (cloud). Prints the transcript."""
+    """Speech to text via Groq Whisper (cloud). Prints the transcript."""
     from qshield import ai as qai
 
     try:
         transcript = qai.listen(audio, mode=mode)
-    except qai.SarvamUnavailable as exc:
+    except qai.GroqUnavailable as exc:
         console.print(f"[red]{exc}[/red]")
         raise typer.Exit(code=2) from exc
     console.print(transcript)
@@ -843,10 +870,10 @@ def ai_listen(
 @ai_app.command("report")
 def ai_report(
     circuit: Path = typer.Argument(..., help="Circuit file (.qasm) to analyze", exists=True),
-    to: str = typer.Option("hi-IN", "--to", help="Target language code, e.g. hi-IN, ta-IN, te-IN, mr-IN, bn-IN"),
+    to: str = typer.Option("hi", "--to", help="Target language name/code, e.g. Hindi, Marathi, Telugu"),
     out: Path | None = typer.Option(None, "--out", "-o", help="Also write the translated report to this file"),
 ) -> None:
-    """Translate a short audit report into an Indian language (Mayura/Sarvam-Translate)."""
+    """Translate a short audit report into an Indian language (Groq chat translation)."""
     from qshield import ai as qai
 
     try:
@@ -856,7 +883,7 @@ def ai_report(
         console.print(summary_en)
         console.print(_AI_DISCLAIMER)
         translated = qai.translate(summary_en, target_language_code=to, source_language_code="en-IN")
-    except qai.SarvamUnavailable as exc:
+    except qai.GroqUnavailable as exc:
         console.print(f"[red]{exc}[/red]")
         raise typer.Exit(code=2) from exc
     console.rule(f"[bold]Report ({to})[/bold]")

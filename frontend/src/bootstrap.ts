@@ -8,8 +8,8 @@
  *   - no third-party requests at page view: runtime, wheels, fixtures are
  *     all served from this same origin (GitHub Pages artifact)
  *
- * AI Triage stays honest: a static page cannot hold a Sarvam API key, so
- * the AI endpoints return precomputed outputs of the real engine + Sarvam AI
+ * AI Triage stays honest: a static page cannot hold a Groq API key, so
+ * the AI endpoints return precomputed outputs of the real engine + Groq AI
  * on the bundled ancilla fixture — always labeled as such in the UI — or a
  * clear error for anything else.
  */
@@ -107,7 +107,7 @@ type HttpError = Error & { __httpStatus?: number };
     if (err && err.__httpStatus) return err.__httpStatus;
     var m = String((err && err.message) || err);
     if (/PolicyError|QASMParseError|parse/i.test(m)) return 400;
-    if (/SARVAM|Sarvam|upstream/i.test(m)) return 503;
+    if (/GROQ|Groq|upstream/i.test(m)) return 503;
     return 500;
   }
   function jsonResponse(status, obj) {
@@ -120,7 +120,7 @@ type HttpError = Error & { __httpStatus?: number };
   /* ---------------------------------------------------------------- AI
    * Precomputed real outputs (ancilla fixture), always labeled.            */
   var AI = window.__QSHIELD_AI_CANNED__ || {};
-  var CANNED_NOTE = 'precomputed real output (real engine + Sarvam AI on the bundled ancilla fixture) — the static page cannot call the cloud; run locally with SARVAM_API_KEY for live AI';
+  var CANNED_NOTE = 'precomputed sample analysis and AI text for the bundled ancilla fixture — not a live Groq response; run the server-backed Workbench for live AI';
   function norm(s) {
     return String(s || '')
       .replace(/\/\*[^]*?\*\//g, '')
@@ -179,10 +179,10 @@ type HttpError = Error & { __httpStatus?: number };
           sdk_installed: false,
           static_page: true,
           reason:
-            'This is the static demo page: it has no server process, so it cannot hold a Sarvam key or reach the cloud.',
+            'This is the static demo page: it has no server process, so it cannot hold a Groq key or reach the cloud.',
           hint: 'Run the Workbench locally for live AI: pip install -e . && qshield ui',
           disclaimer:
-            'AI-advisory (Sarvam AI, cloud). This static page replays precomputed real outputs and labels them; live AI runs server-side in the local Workbench. LLM output is not a verdict.',
+            'AI-assisted advisory. This static page replays precomputed sample text; live Groq AI runs server-side in the local Workbench. LLM output is not a verdict.',
         });
       }
       if (path === '/api/policies') {
@@ -258,7 +258,7 @@ type HttpError = Error & { __httpStatus?: number };
         });
       }
       if (path === '/api/ai/speak' || path === '/api/ai/listen') {
-        return Promise.reject(httpError(503, 'Cloud voice features are unavailable on the static page — run locally with SARVAM_API_KEY (qshield ui).'));
+        return Promise.reject(httpError(503, 'Cloud voice features are unavailable on the static page — run locally with GROQ_API_KEY (qshield ui).'));
       }
       return Promise.reject(httpError(404, 'not found'));
     }
