@@ -625,6 +625,9 @@ def provenance_release_gate(
     original: Path = typer.Argument(..., exists=True, dir_okay=False, help="Approved pre-transpilation OpenQASM circuit"),
     stage: list[str] = typer.Option([], "--stage", help="Pass output as LABEL=FILE; repeat in pipeline order"),
     workflow_input: list[str] = typer.Option([], "--workflow-input", help="Bind a classical/config input by digest as LABEL=FILE; repeat as needed"),
+    provider_snapshot: Path | None = typer.Option(
+        None, "--provider-snapshot", help="Bind a local unverified Braket task snapshot by digest"
+    ),
     output: Path | None = typer.Option(None, "--output", "-o", help="Write reviewable JSON evidence here"),
     private_key: Path | None = typer.Option(None, "--private-key", help="Optionally sign evidence with Ed25519 or ML-DSA PEM key"),
     formal: bool = typer.Option(False, "--formal", help="Prefer ZX-calculus before bounded exact-unitary checks"),
@@ -657,7 +660,8 @@ def provenance_release_gate(
         workflow_inputs.append((label, Path(file_text)))
     try:
         report = build_transform_report(
-            original, stages, tolerance=tolerance, prefer_formal=formal, workflow_inputs=workflow_inputs
+            original, stages, tolerance=tolerance, prefer_formal=formal, workflow_inputs=workflow_inputs,
+            provider_snapshot=provider_snapshot,
         )
     except (OSError, TransformReportError) as exc:
         console.print(f"[red]Release gate could not evaluate:[/red] {exc}")

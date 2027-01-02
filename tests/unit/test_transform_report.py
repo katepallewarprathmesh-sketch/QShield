@@ -98,6 +98,45 @@ def test_workflow_input_rejects_bad_and_duplicate_labels_and_oversized_file(tmp_
         build_transform_report(source, [("pass", source)], workflow_inputs=[("p", param), ("p", param)])
 
 
+def test_provider_snapshot_is_bound_but_remains_unverified(tmp_path):
+    source = _qasm(tmp_path / "source.qasm", "qreg q[1];\\nh q[0];\\n")
+    snapshot_path = tmp_path / "braket-snapshot.json"
+    snapshot = {
+        "spec_version": "qshield-braket-task-snapshot-v1",
+        "provider": "amazon-braket",
+        "evidence_class": "unverified_provider_metadata",
+        "source_metadata_sha256": "a" * 64,
+        "task": {
+            "quantum_task_arn": "arn:aws:braket:us-east-1:123456789012:quantum-task/task-123",
+            "status": "COMPLETED",
+        },
+    }
+    snapshot_path.write_text(json.dumps(snapshot), encoding="utf-8")
+    report = build_transform_report(source, [("identity", source)], provider_snapshot=snapshot_path)
+    provider = report["provider_snapshot"]
+    assert provider["evidence_class"] == "unverified_provider_metadata"
+    assert provider["quantum_task_arn"] == snapshot["task"]["quantum_task_arn"]
+    assert provider["snapshot_sha256"]
+    assert any("caller-supplied and unauthenticated" in item for item in report["limitations"])
+    assert str(tmp_path) not in json.dumps(report)
+    import jsonschema
+
+    schema_path = Path(__file__).parents[2] / "src/qshield/provenance/transform-report-v1.schema.json"
+    jsonschema.validate(report, json.loads(schema_path.read_text(encoding="utf-8")))
+    output = tmp_path / "release-evidence.json"
+    result = runner.invoke(app, [
+        "provenance", "release-gate", str(source), "--stage", f"identity={source}",
+        "--provider-snapshot", str(snapshot_path), "--output", str(output),
+    ])
+    assert result.exit_code == 0, result.output
+    assert json.loads(output.read_text(encoding="utf-8"))["provider_snapshot"] == provider
+
+    snapshot["evidence_class"] = "provider_attestation"
+    snapshot_path.write_text(json.dumps(snapshot), encoding="utf-8")
+    with pytest.raises(TransformReportError, match="explicitly classified as unverified"):
+        build_transform_report(source, [("identity", source)], provider_snapshot=snapshot_path)
+
+
 def test_invalid_stage_and_tolerance_are_rejected(tmp_path):
     source = _qasm(tmp_path / "source.qasm", "qreg q[1];\nh q[0];\n")
     with pytest.raises(TransformReportError, match="at least one"):

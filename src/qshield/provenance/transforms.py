@@ -153,6 +153,68 @@ def _workflow_input_identities(inputs: Sequence[tuple[str, str | Path]]) -> list
     return identities
 
 
+def _provider_snapshot_identity(source_path: str | Path) -> dict[str, str]:
+    """Bind an existing Braket metadata snapshot by digest, without authenticating it."""
+    import json
+
+    path = Path(source_path)
+    try:
+        with path.open("rb") as stream:
+            raw = stream.read(1_048_577)
+    except OSError as exc:
+        raise TransformReportError(f"could not read provider snapshot: {exc}") from exc
+    if len(raw) > 1_048_576:
+        raise TransformReportError("provider snapshot exceeds the 1 MiB limit")
+    def reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        result: dict[str, Any] = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f"duplicate JSON field: {key}")
+            result[key] = value
+        return result
+
+    try:
+        snapshot = json.loads(raw.decode("utf-8"), object_pairs_hook=reject_duplicate_keys)
+    except (UnicodeError, ValueError, RecursionError) as exc:
+        raise TransformReportError("provider snapshot must be valid UTF-8 JSON") from exc
+    if (
+        not isinstance(snapshot, dict)
+        or snapshot.get("spec_version") != "qshield-braket-task-snapshot-v1"
+    ):
+        raise TransformReportError("provider snapshot must use qshield-braket-task-snapshot-v1")
+    if (
+        snapshot.get("provider") != "amazon-braket"
+        or snapshot.get("evidence_class") != "unverified_provider_metadata"
+    ):
+        raise TransformReportError(
+            "provider snapshot must be explicitly classified as unverified Braket metadata"
+        )
+    source_digest = snapshot.get("source_metadata_sha256")
+    task = snapshot.get("task")
+    if not isinstance(source_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", source_digest):
+        raise TransformReportError("provider snapshot has an invalid source metadata digest")
+    task_arn = task.get("quantum_task_arn") if isinstance(task, dict) else None
+    if not isinstance(task_arn, str) or not re.fullmatch(
+        r"arn:[A-Za-z0-9-]+:braket:[A-Za-z0-9-]*:[0-9]{12}:quantum-task/[A-Za-z0-9-]+",
+        task_arn,
+    ):
+        raise TransformReportError("provider snapshot has no valid Braket task identifier")
+    status = task.get("status") if isinstance(task, dict) else None
+    if not isinstance(status, str) or status not in {
+        "CREATED", "QUEUED", "RUNNING", "COMPLETED", "FAILED", "CANCELLING", "CANCELLED",
+    }:
+        raise TransformReportError("provider snapshot has an unsupported task status")
+    return {
+        "spec_version": "qshield-braket-task-snapshot-v1",
+        "provider": "amazon-braket",
+        "evidence_class": "unverified_provider_metadata",
+        "snapshot_sha256": hashlib.sha256(raw).hexdigest(),
+        "source_metadata_sha256": source_digest,
+        "quantum_task_arn": task_arn,
+        "status": status,
+    }
+
+
 def build_transform_report(
     original_path: str | Path,
     stages: Sequence[tuple[str, str | Path]],
@@ -160,6 +222,7 @@ def build_transform_report(
     tolerance: float = 1e-6,
     prefer_formal: bool = False,
     workflow_inputs: Sequence[tuple[str, str | Path]] = (),
+    provider_snapshot: str | Path | None = None,
 ) -> dict[str, Any]:
     """Build an ordered report comparing each user-supplied pipeline stage.
 
@@ -174,6 +237,9 @@ def build_transform_report(
         raise TransformReportError("at least one --stage LABEL=FILE is required")
 
     workflow_input_identities = _workflow_input_identities(workflow_inputs)
+    provider_identity = (
+        _provider_snapshot_identity(provider_snapshot) if provider_snapshot is not None else None
+    )
     original = Path(original_path)
     previous_ir, previous_identity = _identity(original)
     transforms: list[dict[str, Any]] = []
@@ -195,6 +261,15 @@ def build_transform_report(
         previous_ir, previous_identity = current_ir, current_identity
 
     statuses = [item["comparison"]["status"] for item in transforms]
+    limitations = [
+        "A randomized comparison is not used to claim equivalence.",
+        "Inconclusive results are reported separately from a pass.",
+        "QSHIELD records supplied pass outputs but does not execute or attest to the transpiler itself.",
+    ]
+    if provider_identity is not None:
+        limitations.append(
+            "Provider task metadata is caller-supplied and unauthenticated; its digest binds the file bytes only."
+        )
     overall = "not_equivalent" if "not_equivalent" in statuses else (
         "inconclusive" if "inconclusive" in statuses else "equivalent"
     )
@@ -211,11 +286,8 @@ def build_transform_report(
             "measurement_order": "inconclusive_when_not_preserved_by_ir",
         },
         "workflow_inputs": workflow_input_identities,
+        "provider_snapshot": provider_identity,
         "original": previous_identity if not transforms else transforms[0]["before"],
         "transforms": transforms,
-        "limitations": [
-            "A randomized comparison is not used to claim equivalence.",
-            "Inconclusive results are reported separately from a pass.",
-            "QSHIELD records supplied pass outputs but does not execute or attest to the transpiler itself.",
-        ],
+        "limitations": limitations,
     }

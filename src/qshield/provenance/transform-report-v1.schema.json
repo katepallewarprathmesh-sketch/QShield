@@ -29,6 +29,25 @@
         }
       }
     },
+    "provider_snapshot": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["spec_version", "provider", "evidence_class", "snapshot_sha256", "source_metadata_sha256", "quantum_task_arn", "status"],
+          "properties": {
+            "spec_version": {"const": "qshield-braket-task-snapshot-v1"},
+            "provider": {"const": "amazon-braket"},
+            "evidence_class": {"const": "unverified_provider_metadata"},
+            "snapshot_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+            "source_metadata_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+            "quantum_task_arn": {"type": "string", "minLength": 1, "maxLength": 256},
+            "status": {"enum": ["CREATED", "QUEUED", "RUNNING", "COMPLETED", "FAILED", "CANCELLING", "CANCELLED"]}
+          }
+        }
+      ]
+    },
     "comparison_policy": {
       "type": "object",
       "additionalProperties": false,
